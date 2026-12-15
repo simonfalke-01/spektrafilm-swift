@@ -9,11 +9,50 @@ import Metal
 ///
 /// Runs on the CPU in f64: it reads only the preview's pixels, and the preview has to be
 /// scikit-image's `rescale(order=0)` exactly (see ``smallPreview(of:maxSize:)``).
-public func autoExposureEV(of image: RGBImage, colourSpace: Tables.ColourSpace, cctfDecoding: Bool) -> Double {
+public func autoExposureEV(of image: RGBImage, colourSpace: Tables.ColourSpace, cctfDecoding: Bool, method: String = "center_weighted") -> Double {
     let luminance = image.pixels.withUnsafeBufferPointer { pixels in
         meteredLuminance(of: Pixels(base: pixels.baseAddress!, width: image.width, height: image.height, components: 3,
                                     rowLength: image.width * 3),
                          colourSpace: colourSpace, cctfDecoding: cctfDecoding)
+    }
+    let (y, w, h) = luminance
+    let average = y.reduce(0, +) / Double(y.count)
+    func ev(_ mean: Double) -> Double { mean > 0 ? log2(0.184 / mean) : 0 }
+    switch method {
+    case "average": return ev(average)
+    case "median":
+        let sorted = y.sorted()
+        return ev((sorted[(y.count - 1) / 2] + sorted[y.count / 2]) / 2)
+    case "highlight_weighted":
+        let weights = y.map { $0 * $0 }
+        return weights.reduce(0, +) < 1e-12 ? ev(average) : exposureEV(y, weights: weights) ?? 0
+    case "partial", "multi_zone":
+        let radii = y.indices.map { i in
+            let x = (Double(i % w) / Double(w) - 0.5) * (Double(w) / Double(max(w,h)))
+            let y = (Double(i / w) / Double(h) - 0.5) * (Double(h) / Double(max(w,h)))
+            return sqrt(x*x + y*y)
+        }
+        let rings = method == "partial" ? [(0.0, 0.15, 1.0)] : [(0, 0.05, 0.5), (0.05, 0.25, 0.3), (0.25, 0.5, 0.2)]
+        var total = 0.0, mass = 0.0
+        for (inner, outer, weight) in rings {
+            let ids = y.indices.filter { radii[$0] >= inner && radii[$0] < outer }
+            if ids.isEmpty { continue }
+            total += weight * ids.reduce(0.0) { $0 + y[$1] } / Double(ids.count)
+            mass += weight
+        }
+        return ev(mass > 0 ? total / mass : average)
+    case "matrix":
+        guard min(w,h) >= 5 else { return 0 }
+        let cw = w/5, ch = h/5
+        let weights = y.indices.map { i -> Double in
+            let col = i % w / cw, row = i / w / ch
+            if col >= 5 || row >= 5 { return 0 }
+            let r = hypot(Double(col - 2), Double(row - 2)) / sqrt(8.0)
+            return 0.5 * (1 + cos(.pi * r))
+        }
+        return exposureEV(y, weights: weights) ?? 0
+    case "center_weighted": break
+    default: return 0
     }
     // Python falls back to 0 EV for a black frame.
     return exposureEV(luminance.y, weights: centreWeights(width: luminance.width, height: luminance.height)) ?? 0

@@ -7,7 +7,7 @@ import Testing
 /// the reference data `tools/check-upstream.sh` makes from another Spektrafilm commit.
 let goldenDirectory = ProcessInfo.processInfo.environment["SPEKTRA_GOLDEN"].map { URL(filePath: $0) }
     ?? URL(filePath: #filePath)
-        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         .appending(component: "golden")
 
 /// A file in `golden/`. The data isn't in the repository (see CONTRIBUTING.md), so a test that needs a file

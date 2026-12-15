@@ -15,7 +15,9 @@ enum InputGamutCompression {
         let last = Double(size - 1)
         return (0..<(size * size)).map { cell in
             let xy = quadToTri(SIMD2(Double(cell / size) / last, Double(cell % size) / last))
-            let tc = triToQuad(compress(xy, white: white, knee: spec.knee, locus: locus)) * last
+            let mapped = spec.algorithm == "oklch" ? perceptual(xy, knee: spec.knee)
+                : compress(xy, white: white, knee: spec.knee, locus: locus)
+            let tc = triToQuad(mapped) * last
             // Clamped neighbours: tc is within [0, 1] after triToQuad, so only the far edge needs it.
             let (i0, j0) = (min(Int(tc.x.rounded(.down)), size - 1), min(Int(tc.y.rounded(.down)), size - 1))
             let (i1, j1) = (min(i0 + 1, size - 1), min(j0 + 1, size - 1))

@@ -74,3 +74,10 @@ kernel void pack_rgb8(texture2d<float, access::read> input [[texture(0)]],
         output[pixel + c] = isnan(v[c]) ? 0 : uchar(trunc(clamp(v[c], 0.0f, 1.0f) * 255.0f + 0.5f));
     }
 }
+
+kernel void scanner_levels(texture2d<float, access::read_write> image [[texture(0)]],
+                           constant float2 &line [[buffer(0)]], uint2 gid [[thread_position_in_grid]]) {
+    float3 xyz = image.read(gid).xyz;
+    float y = clamp(xyz.y * line.x + line.y, 0.0f, 1.0f);
+    image.write(float4(xyz * (y / (xyz.y + 1e-10f)), 1.0f), gid);
+}

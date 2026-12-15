@@ -236,6 +236,8 @@ func controlsDigestLikePython(caseName: String) throws {
     }
     parameters.filmRender.grain.active = false
     parameters.printRender.glare.active = false
+    parameters.debug.deactivateStochasticEffects = true
+    parameters.settings.previewMode = preview
     #expect(parameters == golden.params)
 }
 
@@ -330,6 +332,8 @@ func reservedMemoryRendersMatchFresh(caseName: String) throws {
     let golden = try GoldenCase(caseName)
     var parameters = golden.params
     parameters.filmRender.grain.active = true
+    // Preview digestion zeros the area. Restore the active grain model too.
+    parameters.filmRender.grain.particleAreaUm2 = Parameters().filmRender.grain.particleAreaUm2
     parameters.printRender.glare.active = true
     let (film, print, tables) = (try Profile.load(golden.film), try golden.printProfile(), try Tables.load())
     let image = try SpektraEngineTests.golden(caseName, "rgb_in").image

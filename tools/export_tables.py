@@ -3,7 +3,7 @@
     uv tool install "spektrafilm @ git+https://github.com/andreavolpato/spektrafilm@3bb2c2d2801ff68b92019cf1dbcbb133d60832bc"
     ~/.local/share/uv/tools/spektrafilm/bin/python tools/export_tables.py
 
-Writes Engine/Sources/SpektraEngine/Resources/ (committed, it ships with the engine); with
+Writes Sources/SpektraEngine/Resources/ (committed, it ships with the engine); with
 `--out <folder>`, there instead, from any Spektrafilm commit (tools/check-upstream.sh):
 - profiles/*.json, neutral_print_filters.json: copied unchanged from the package (CC BY-SA 4.0).
 - irradiance_xy_tc.npy: hanatos2025 spectra LUT (192x192x81 float16), copied unchanged.
@@ -43,7 +43,7 @@ from spektrafilm.utils.gamut_compression import spectral_locus_xy
 # Spektrafilm isn't on PyPI and its version string doesn't move with `main`, so the reference is the
 # git commit it was installed from.
 REFERENCE_COMMIT = "3bb2c2d2801ff68b92019cf1dbcbb133d60832bc"
-OUT = Path(__file__).resolve().parent.parent / "Engine/Sources/SpektraEngine/Resources"
+OUT = Path(__file__).resolve().parent.parent / "Sources/SpektraEngine/Resources"
 
 ILLUMINANTS = ["D50", "D55", "D65", "T", "K75P", "TH-KG3", "TH-KG3-L"]
 

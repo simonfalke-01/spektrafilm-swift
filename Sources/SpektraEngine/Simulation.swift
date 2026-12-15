@@ -24,6 +24,7 @@ public struct Simulation {
     let filmingLUT: any MTLTexture
     /// Input RGB (linear) → XYZ adapted to the film's reference white with CAT16.
     let inputToXYZ: simd_double3x3
+    let mallett: simd_double3x3?
     /// The film's density curves shifted so each channel starts at 0 (FilmingStage.develop).
     let filmCurves: [SIMD3<Double>]
     /// The curves before DIR couplers act, such that development with couplers reproduces
@@ -48,8 +49,11 @@ public struct Simulation {
     let scanToOutput: simd_double3x3
     /// The scan illuminant's XYZ, Y = 1: what glare adds, scaled by its random field.
     let scanWhite: SIMD3<Double>
+    let printCube, scanCube: DensityLUT?
+    let levels: ScannerReference
     /// The output gamut compression and its C_max table on the GPU; nil when it's off.
     let outputCompression: (model: OutputGamutCompression, maxChroma: any MTLBuffer)?
+    let alternate: AlternateGamut?
     let outputColourSpace: Tables.ColourSpace
     /// The pixel format of the filming steps' intermediates (see ``init(parameters:film:print:gpu:tables:cache:intermediateFormat:)``).
     let intermediateFormat: MTLPixelFormat
@@ -70,6 +74,7 @@ public struct Simulation {
     /// floats (`.rgba32Float`) track Python's f64 to its parity tests' limits.
     public init(parameters: Parameters, film: Profile, print: Profile, gpu: GPU, tables: Tables,
                 cache: SimulationCache = SimulationCache(), intermediateFormat: MTLPixelFormat = .rgba16Float) throws {
+        try parameters.validate(tables)
         guard let inputColourSpace = tables.colourSpaces[parameters.io.inputColorSpace] else {
             throw UnknownColourSpace(name: parameters.io.inputColorSpace)
         }
@@ -85,7 +90,9 @@ public struct Simulation {
 
         let lutKey = SimulationCache.FilmingLUTKey(
             film: film.info.stock, adaptationWindow: parameters.settings.applyHanatos2025AdaptationWindow,
-            inputGamutCompress: parameters.io.inputGamutCompress)
+            inputGamutCompress: parameters.io.inputGamutCompress, uv: parameters.camera.filterUv,
+            ir: parameters.camera.filterIr, surface: parameters.settings.applyHanatos2025AdaptationSurface,
+            blur: parameters.settings.spectralGaussianBlur)
         let (lut, size): ([SIMD3<Double>], Int)
         if let cached = cache.filmingLUTs[lutKey] {
             (lut, size, filmingLUT) = (cached.values, cached.texture.width, cached.texture)
@@ -110,6 +117,15 @@ public struct Simulation {
                 * simd_double3x3(rows: space.rgbToXYZ)
         }
         inputToXYZ = toFilmXYZ(inputColourSpace)
+        let basis = parameters.settings.rgbToRawMethod == "mallett2019"
+            ? try mallettMatrix(film: film, camera: parameters.camera, tables: tables) : nil
+        let srgb = tables.colourSpaces["sRGB"]!
+        func toRaw(_ space: Tables.ColourSpace) -> simd_double3x3? {
+            guard let basis else { return nil }
+            let cat = vonKries(from: space.whitepoint, to: srgb.whitepoint, transform: tables.chromaticAdaptation["CAT02"]!)
+            return basis * simd_double3x3(rows: srgb.xyzToRGB) * cat * simd_double3x3(rows: space.rgbToXYZ)
+        }
+        mallett = toRaw(inputColourSpace)
 
         // Printing constants (PrintingStage._film_cmy_to_print_log_raw).
         let sensitivity = print.data.sensitivity
@@ -143,7 +159,8 @@ public struct Simulation {
         let gamma = parameters.filmRender.densityCurveGamma
         let exposureAxis = film.data.logExposure.map { $0 / gamma }
         func densitySpectrum(grey: Double) -> [Double] {
-            let raw = hanatos2025Raw(SIMD3(repeating: grey), toXYZ: srgbToFilmXYZ, lut: lut, size: size)
+            let raw = toRaw(srgb).map { $0 * SIMD3(repeating: grey) }
+                ?? hanatos2025Raw(SIMD3(repeating: grey), toXYZ: srgbToFilmXYZ, lut: lut, size: size)
             var cmy = SIMD3<Double>.zero
             for channel in 0..<3 {
                 cmy[channel] = interp(log10(raw[channel] + 1e-10), exposureAxis,
@@ -188,7 +205,10 @@ public struct Simulation {
                        transform: tables.chromaticAdaptation["CAT02"]!)
         let compressionKey = SimulationCache.OutputCompressionKey(
             space: parameters.io.outputColorSpace, spec: parameters.io.outputGamutCompress)
-        if parameters.io.outputGamutCompress.algorithm == "off" {
+        let algorithm = parameters.io.outputGamutCompress.algorithm
+        alternate = ["off","cam16ucs"].contains(algorithm) ? nil
+            : try AlternateGamut(gpu: gpu, space: parameters.io.outputColorSpace, algorithm: algorithm)
+        if algorithm != "cam16ucs" {
             outputCompression = nil
         } else if let cached = cache.outputCompressions[compressionKey] {
             outputCompression = cached
@@ -208,6 +228,22 @@ public struct Simulation {
         } else {
             preflashRaw = .zero
         }
+        let settings = parameters.settings
+        let lower = -SIMD3(parameters.filmRender.grain.densityMin)
+        let upper = film.data.densityCurves.reduce(SIMD3<Double>.zero, pointwiseMax)
+        printCube = settings.useEnlargerLut && !parameters.io.scanFilm
+            ? DensityLUT(gpu: gpu, size: settings.lutResolution, low: lower, high: upper,
+                         dyes: printFilmBands, weights: printPaperBands, gain: printExposureFactor, offset: preflashRaw) : nil
+        let scanMin = print.data.densityCurves.reduce(SIMD3<Double>(repeating: .infinity), pointwiseMin)
+        let scanMax = print.data.densityCurves.reduce(SIMD3<Double>.zero, pointwiseMax)
+        scanCube = settings.useScannerLut
+            ? DensityLUT(gpu: gpu, size: settings.lutResolution, low: parameters.io.scanFilm ? lower : scanMin,
+                         high: parameters.io.scanFilm ? upper : scanMax, dyes: scanDyeBands, weights: scanCMFBands) : nil
+        let gain = printExposureFactor, flash = preflashRaw
+        levels = ScannerReference(parameters, film: film, paper: print, scanLight: scanLight, tables: tables) { cmy in
+            let spectrum = zip(film.data.channelDensity, film.data.baseDensity).map { (cmy * $0).sum() + $1 }
+            return paperRaw(spectrum, light: light) * gain + flash
+        }
     }
 
     private func intermediate(width: Int, height: Int) -> any MTLTexture {
@@ -216,7 +252,7 @@ public struct Simulation {
 
     /// `rgb_in → rgb_pre`: applies auto-exposure, `autoExposureEV` measured on the same image
     /// (``autoExposureEV(of:colourSpace:cctfDecoding:)`` in this simulation's input space). (Python's
-    /// preprocess also crops and upscales; both are off by default and not ported.) Only reads
+    /// crop and rescale are handled by FilmPipeline.) Only reads
     /// `input`, which the engine keeps across renders.
     public func encodePreprocess(_ input: any MTLTexture, autoExposureEV: Double,
                                  on encoder: Encoder) -> any MTLTexture {
@@ -229,7 +265,7 @@ public struct Simulation {
     /// `rgb_in → rgb_pre` for an image not yet on the GPU: uploads and measures it.
     public func encodePreprocess(_ image: RGBImage, on encoder: Encoder) -> any MTLTexture {
         let ev = parameters.camera.autoExposure
-            ? autoExposureEV(of: image, colourSpace: inputColourSpace, cctfDecoding: parameters.io.inputCctfDecoding) : 0
+            ? autoExposureEV(of: image, colourSpace: inputColourSpace, cctfDecoding: parameters.io.inputCctfDecoding, method: parameters.camera.autoExposureMethod) : 0
         return encodePreprocess(gpu.upload(rgb: image.pixels, width: image.width, height: image.height),
                                 autoExposureEV: ev, on: encoder)
     }
@@ -238,12 +274,12 @@ public struct Simulation {
     /// hanatos2025 tc LUT, × 2^exposure compensation, highlight boost, the camera's diffusion
     /// filter, lens blur, scatter and halation, as log10.
     ///
-    /// The scanner's black/white correction factor is 1 unless those corrections are on (not
-    /// ported yet; off by default).
+    /// Slide exposure is adjusted when scanner level correction is enabled.
     public func encodeExpose(_ rgb: any MTLTexture, on encoder: Encoder) -> any MTLTexture {
         // `light` holds the current result; each step that can works on it in place.
         var light = intermediate(width: rgb.width, height: rgb.height)
-        var matrix = simd_float3x3(inputToXYZ)
+        var matrix = simd_float3x3(mallett ?? inputToXYZ)
+        var linearBasis: UInt32 = mallett == nil ? 0 : 1
         var transfer = parameters.io.inputCctfDecoding ? inputColourSpace.transferIndex : 0
         var gamma = Float(inputColourSpace.gamma ?? 1)
         var exposure = Float(pow(2, parameters.camera.exposureCompensationEv))
@@ -252,6 +288,7 @@ public struct Simulation {
             $0.setBytes(&transfer, length: 4, index: 1)
             $0.setBytes(&gamma, length: 4, index: 2)
             $0.setBytes(&exposure, length: 4, index: 3)
+            $0.setBytes(&linearBasis, length: 4, index: 4)
         }
         let halation = parameters.filmRender.halation
         let pixelSizeUm = pixelSizeUm(of: rgb)
@@ -267,6 +304,9 @@ public struct Simulation {
         }
         if halation.active {
             light = gpu.encodeHalation(on: encoder, input: light, halation: halation, pixelSizeUm: pixelSizeUm)
+        }
+        if levels.filmGain != 1 {
+            gpu.encodeScale(on: encoder, input: light, output: light, by: levels.filmGain)
         }
         // The result, on a log scale: full floats.
         let logExposure = gpu.makeTexture(width: light.width, height: light.height)
@@ -363,28 +403,36 @@ extension Simulation {
         let (layerDensity, sum, layerGrain) = (intermediate(width: width, height: height),
                                                gpu.makeTexture(width: width, height: height),
                                                intermediate(width: width, height: height))
-        for layer in 0..<3 {
-            let share = layerMaxima[layer] / total
+        let count = grain.sublayersActive ? 3 : max(1, grain.nSubLayers)
+        let singleMax = filmCurves.reduce(SIMD3<Double>.zero, pointwiseMax)
+        for layer in 0..<count {
+            let share = grain.sublayersActive ? layerMaxima[layer] / total : SIMD3<Double>(repeating: 1)
+            let maximum = grain.sublayersActive ? layerMaxima[layer] : singleMax
+            let scale = grain.sublayersActive ? grain.particleScaleLayers[layer] : Double(count)
             var layerFog = SIMD3<Float>(share * fog)
-            var layerMax = SIMD3<Float>(layerMaxima[layer] + share * fog)
-            let particleCount = pixelSizeUm * pixelSizeUm * share / (particleArea * grain.particleScaleLayers[layer])
+            var layerMax = SIMD3<Float>(maximum + share * fog)
+            let particleCount = pixelSizeUm * pixelSizeUm * share / (particleArea * scale)
             var particles = SIMD3<Float>(particleCount)
             var uniformity = SIMD3<Float>(SIMD3(grain.uniformity))
             var (seed, index) = (Self.seed, UInt32(layer))
-            gpu.encodeInterpolate(on: encoder, input: source, output: layerDensity, axis: axis,
-                                  values: layers.map { $0[layer] })
+            var fastStats: UInt32 = parameters.settings.useFastStats ? 1 : 0
+            if grain.sublayersActive {
+                gpu.encodeInterpolate(on: encoder, input: source, output: layerDensity, axis: axis,
+                                      values: layers.map { $0[layer] })
+            }
             let grainOut = layer == 0 ? sum : layerGrain
-            gpu.encode("grain_layer", on: encoder, textures: [layerDensity, grainOut], grid: grainOut.size) {
+            gpu.encode("grain_layer", on: encoder, textures: [grain.sublayersActive ? layerDensity : density, grainOut], grid: grainOut.size) {
                 $0.setBytes(&layerFog, length: MemoryLayout<SIMD3<Float>>.size, index: 0)
                 $0.setBytes(&layerMax, length: MemoryLayout<SIMD3<Float>>.size, index: 1)
                 $0.setBytes(&particles, length: MemoryLayout<SIMD3<Float>>.size, index: 2)
                 $0.setBytes(&uniformity, length: MemoryLayout<SIMD3<Float>>.size, index: 3)
                 $0.setBytes(&seed, length: 4, index: 4)
                 $0.setBytes(&index, length: 4, index: 5)
+                $0.setBytes(&fastStats, length: 4, index: 6)
             }
-            if grain.blurDyeCloudsUm > 0 {
+            if grain.sublayersActive && grain.blurDyeCloudsUm > 0 {
                 // In pixels, as Python passes it: blur_dye_clouds_um · √(d_max / n).
-                let densityPerParticle = (layerMaxima[layer] + share * fog) / particleCount
+                let densityPerParticle = (maximum + share * fog) / particleCount
                 gpu.encodeGaussianBlur(on: encoder, input: grainOut, output: grainOut,
                                        sigma: grain.blurDyeCloudsUm * densityPerParticle.squareRoot())
             }
@@ -397,7 +445,9 @@ extension Simulation {
         // channel with σ = micro_structure[1] nm in pixels, blurred by micro_structure[0] µm.
         let clumpingBlur = grain.microStructure[0] / pixelSizeUm
         let clumpingDeviation = grain.microStructure[1] * 0.001 / pixelSizeUm
-        if clumpingDeviation > 0.05 {
+        if !grain.sublayersActive {
+            gpu.encodeScale(on: encoder, input: sum, output: sum, by: 1 / Double(count))
+        } else if clumpingDeviation > 0.05 {
             let sigma2 = log(1 + clumpingDeviation * clumpingDeviation)
             var muSigma = SIMD2<Float>(Float(-sigma2 / 2), Float(sigma2.squareRoot()))
             var seed = Self.seed
@@ -416,7 +466,7 @@ extension Simulation {
         }
         gpu.encodeMatrix(on: encoder, input: sum, output: sum,
                          rows: [SIMD3(1, 0, 0), SIMD3(0, 1, 0), SIMD3(0, 0, 1)], offset: -fog)
-        if grain.blur > 0 {
+        if grain.blur > (grain.sublayersActive ? 0 : 0.4) {
             gpu.encodeGaussianBlur(on: encoder, input: sum, output: sum, sigma: SIMD3(repeating: grain.blur))
         }
         return sum
@@ -436,13 +486,20 @@ extension Simulation {
     /// exposure and the burn (not Spektrafilm's) through `burnMask` (``encodeBurnMask(_:on:)``),
     /// through the enlarger's diffusion filter, as log10.
     ///
-    /// Not ported: the scanner's black/white correction (factor 1 unless on; off by default).
+    /// Scanner endpoint correction also adjusts the print exposure.
     public func encodePrintExpose(_ cmy: any MTLTexture, burnMask: (any MTLTexture)? = nil,
                                   on encoder: Encoder) -> any MTLTexture {
-        let output = gpu.makeTexture(width: cmy.width, height: cmy.height)
         let filter = parameters.enlarger.diffusionFilter
+        if let printCube, burnMask == nil {
+            let raw = printCube.lookup(cmy, gpu: gpu, encoder: encoder)
+            gpu.encodeScale(on: encoder, input: raw, output: raw, by: parameters.enlarger.printExposure * levels.printGain)
+            let filtered = gpu.encodeDiffusionFilter(on: encoder, input: raw, filter: filter, pixelSizeUm: pixelSizeUm(of: cmy))
+            gpu.encodeLogExposure(on: encoder, input: filtered, output: raw)
+            return raw
+        }
+        let output = gpu.makeTexture(width: cmy.width, height: cmy.height)
         var bandCount = UInt32(printFilmBands.count)
-        var factors = SIMD2<Float>(Float(printExposureFactor), Float(parameters.enlarger.printExposure))
+        var factors = SIMD2<Float>(Float(printExposureFactor), Float(parameters.enlarger.printExposure * levels.printGain))
         var preflash = SIMD3<Float>(preflashRaw)
         // Without a mask, 0 stops: the kernel leaves the burn out (and reads `cmy` in the mask's place).
         var burnStops = burnMask == nil ? 0 : Float(parameters.enlarger.burn?.stops ?? 0)
@@ -543,14 +600,25 @@ extension Simulation {
     /// profile's viewing illuminant, integrated to XYZ, plus print glare, adapted (CAT02) and
     /// converted to RGB.
     ///
-    /// Not ported: the scanner's black/white correction (off by default).
+    /// Reference levels apply in XYZ before glare.
     public func encodeDensityToRGB(_ cmy: any MTLTexture, on encoder: Encoder) -> any MTLTexture {
-        let xyz = gpu.makeTexture(width: cmy.width, height: cmy.height)
-        var bandCount = UInt32(scanDyeBands.count)
-        gpu.encode("scan_xyz", on: encoder, textures: [cmy, xyz], grid: xyz.size) {
-            $0.setBytes(scanDyeBands, length: scanDyeBands.count * MemoryLayout<SIMD4<Float>>.stride, index: 0)
-            $0.setBytes(scanCMFBands, length: scanCMFBands.count * MemoryLayout<SIMD4<Float>>.stride, index: 1)
-            $0.setBytes(&bandCount, length: 4, index: 2)
+        let xyz: any MTLTexture
+        if let scanCube {
+            xyz = scanCube.lookup(cmy, gpu: gpu, encoder: encoder)
+        } else {
+            xyz = gpu.makeTexture(width: cmy.width, height: cmy.height)
+            var bandCount = UInt32(scanDyeBands.count)
+            gpu.encode("scan_xyz", on: encoder, textures: [cmy, xyz], grid: xyz.size) {
+                $0.setBytes(scanDyeBands, length: scanDyeBands.count * MemoryLayout<SIMD4<Float>>.stride, index: 0)
+                $0.setBytes(scanCMFBands, length: scanCMFBands.count * MemoryLayout<SIMD4<Float>>.stride, index: 1)
+                $0.setBytes(&bandCount, length: 4, index: 2)
+            }
+        }
+        if levels.slope != 1 || levels.intercept != 0 {
+            var line = SIMD2(Float(levels.slope), Float(levels.intercept))
+            gpu.encode("scanner_levels", on: encoder, textures: [xyz], grid: xyz.size) {
+                $0.setBytes(&line, length: MemoryLayout<SIMD2<Float>>.stride, index: 0)
+            }
         }
         // add_glare: only on prints (Python passes no glare when scanning film).
         let glare = parameters.printRender.glare
@@ -566,6 +634,7 @@ extension Simulation {
     /// Linear output RGB → the same, compressed into the output RGB cube
     /// (ScanningStage._density_to_rgb's `compress_rgb`), in place in `rgb`.
     public func encodeOutputCompression(_ rgb: any MTLTexture, on encoder: Encoder) -> any MTLTexture {
+        alternate?.encode(self, rgb, encoder)
         guard let outputCompression else { return rgb }
         return gpu.encodeOutputCompression(outputCompression.model, maxChroma: outputCompression.maxChroma,
                                            on: encoder, rgb: rgb)
@@ -668,6 +737,9 @@ public final class SimulationCache {
         let film: String
         let adaptationWindow: Bool
         let inputGamutCompress: Parameters.InputGamutCompressSpec
+        let uv, ir: [Double]
+        let surface: Bool
+        let blur: Double
     }
 
     struct OutputCompressionKey: Hashable {

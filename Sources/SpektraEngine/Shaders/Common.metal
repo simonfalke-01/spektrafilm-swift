@@ -60,4 +60,29 @@ struct Random {
         }
         return float(count);
     }
+
+    // Hörmann transformed rejection. Use the product sampler at low means.
+    // Above 2^20 float precision limits the acceptance test, so use the normal limit.
+    float poisson_reference(float mean) {
+        if (mean < 30.f || mean > 1048576.f || !isfinite(mean)) return poisson(mean);
+        float root = sqrt(mean), b = .931f + 2.53f*root;
+        float a = -.059f + .02483f*b;
+        float invAlpha = 1.1239f + 1.1328f/(b-3.4f);
+        float squeeze = .9277f - 3.6224f/(b-2.f);
+        for (int attempt=0; attempt<128; ++attempt) {
+            float u = uniform()-.5f, v = uniform(), s = .5f-abs(u);
+            if (s <= 0.f) continue;
+            float k = floor((2.f*a/s + b)*u + mean + .43f);
+            if (s >= .07f && v <= squeeze) return k;
+            if (k < 0.f || (s < .013f && v > s)) continue;
+            float logP = -mean;
+            if (k > 0.f) {
+                float r = (mean-k)/k;
+                float dev = abs(r) < .01f ? k*r*r*(-.5f+r*(1.f/3.f-r*.25f)) : k*log(mean/k)+k-mean;
+                logP = dev - .5f*log(2.f*M_PI_F*k) - 1.f/(12.f*k) + 1.f/(360.f*k*k*k);
+            }
+            if (log(v*invAlpha/(a/(s*s)+b)) <= logP) return k;
+        }
+        return poisson(mean);
+    }
 };

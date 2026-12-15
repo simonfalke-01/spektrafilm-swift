@@ -65,6 +65,7 @@ kernel void hanatos2025_raw(texture2d<float, access::read> input [[texture(0)]],
                             constant uint &transfer [[buffer(1)]],
                             constant float &gamma [[buffer(2)]],
                             constant float &exposure [[buffer(3)]],
+                            constant uint &linear_basis [[buffer(4)]],
                             uint2 gid [[thread_position_in_grid]]) {
     float3 rgb = input.read(gid).rgb;
     if (transfer != 0) {
@@ -72,6 +73,10 @@ kernel void hanatos2025_raw(texture2d<float, access::read> input [[texture(0)]],
                      decode_channel(rgb.b, transfer, gamma));
     }
     float3 xyz = rgb_to_xyz * rgb;
+    if (linear_basis) {
+        output.write(float4(xyz * exposure, 1.0f), gid);
+        return;
+    }
     float b = xyz.x + xyz.y + xyz.z;
     float2 xy = xyz.xy / fmax(b, 1e-10f);
     // _tri2quad
@@ -139,13 +144,15 @@ kernel void grain_layer(texture2d<float, access::read> density [[texture(0)]],
                         constant float3 &uniformity [[buffer(3)]],
                         constant uint &seed [[buffer(4)]],
                         constant uint &layer [[buffer(5)]],
+                        constant uint &fast_stats [[buffer(6)]],
                         uint2 gid [[thread_position_in_grid]]) {
     Random random(seed, 10 + layer, gid);
     float3 p = clamp((density.read(gid).rgb + density_min) / density_max, 1e-6f, 1.0f - 1e-6f);
     float3 saturation = 1.0f - p * uniformity * (1.0f - 1e-6f);
     float3 grain;
     for (int channel = 0; channel < 3; channel++) {
-        float developed = random.poisson(particles[channel] / saturation[channel] * p[channel]);
+        float mean = particles[channel] / saturation[channel] * p[channel];
+        float developed = fast_stats ? random.poisson(mean) : random.poisson_reference(mean);
         grain[channel] = developed * (density_max[channel] / particles[channel]) * saturation[channel];
     }
     output.write(float4(grain, 1.0f), gid);

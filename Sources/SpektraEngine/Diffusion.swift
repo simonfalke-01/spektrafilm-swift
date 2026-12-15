@@ -22,7 +22,7 @@ extension GPU {
                                       pixelSizeUm: Double, maxSamples: Int = GPU.maxFFTSamples) -> any MTLTexture {
         var amount = Float(filter.scatterFraction)
         guard filter.active, filter.spatialScale > 0, amount > 0 else { return input }
-        let shape = filter.filterFamily.shape
+        let shape = filter.adjustedShape
         let bloomMaxUm = shape.bloom.lambdaUm * shape.bloom.spread * filter.spatialScale
         var (scale, radius, size) = (Int32(0), Int32(0), SIMD2<UInt32>.zero)
         repeat {
@@ -159,6 +159,23 @@ final class FFTConvolution {
 }
 
 extension Parameters.DiffusionFilter {
+    fileprivate var adjustedShape: Family.Shape {
+        let base = filterFamily.shape
+        let core = base.coreWeight * max(0, coreIntensity)
+        let halo = base.haloWeight * max(0, haloIntensity)
+        let bloom = base.bloomWeight * max(0, bloomIntensity)
+        let sum = core + halo + bloom
+        guard sum > 0 else { return base }
+        func scaled(_ group: Family.Group, _ size: Double) -> Family.Group {
+            .init(lambdaUm: group.lambdaUm * max(size, 1e-6), spread: group.spread,
+                  count: group.count, alpha: group.alpha)
+        }
+        return .init(core: scaled(base.core, coreSize), halo: scaled(base.halo, haloSize),
+                     bloom: scaled(base.bloom, bloomSize), coreWeight: core / sum,
+                     haloWeight: halo / sum, bloomWeight: bloom / sum,
+                     haloWarmthBase: base.haloWarmthBase, gain: base.gain)
+    }
+
     /// `_strength_to_scatter`: the fraction of the light the filter deflects, from the strength's
     /// commercial stop (interpolated on log2 of the strength, held at the ends) × the family's
     /// gain. 0 at no strength.
@@ -174,7 +191,7 @@ extension Parameters.DiffusionFilter {
     /// weights per channel (the family's group weight times the exponential's share of its
     /// group). The halo's shares differ per channel (``Family/haloChannelWeights(_:warmth:)``).
     func components(pixelSizeUm: Double) -> [(lambda: Double, weight: SIMD3<Double>)] {
-        let shape = filterFamily.shape
+        let shape = adjustedShape
         let scale = max(spatialScale, 1e-6) / pixelSizeUm
         let core = shape.core.expanded(bloom: false), halo = shape.halo.expanded(bloom: false)
         let bloom = shape.bloom.expanded(bloom: true)

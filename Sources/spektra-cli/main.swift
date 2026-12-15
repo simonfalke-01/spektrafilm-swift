@@ -5,6 +5,11 @@ import UniformTypeIdentifiers
 
 let arguments = CommandLine.arguments.dropFirst()
 switch arguments.first {
+case "process":
+    do { try processPhoto(Array(arguments.dropFirst())) }
+    catch { FileHandle.standardError.write(Data((String(describing: error) + "\n").utf8)); exit(2) }
+case "stocks":
+    for name in try Profile.stocks() { print(name) }
 case "photo":
     // spektra-cli photo <width> <height> <file.jpg>: writes a test photo, the synthetic image below,
     // so tools/benchmark.sh doesn't depend on a photo being there.
@@ -42,6 +47,8 @@ default:
 
 func usage() -> Never {
     print("""
+        spektra-cli process input output [--film stock] [--paper stock] [--params file.json] [--scan-film] [--preview] [--fast]
+        spektra-cli stocks
         Usage: spektra-cli benchmark [width height | photo]
                spektra-cli save <photo> <file.jpg|png|tiff> [lens | enlarger] [--film <stock>]
                spektra-cli photo <width> <height> <file.jpg>

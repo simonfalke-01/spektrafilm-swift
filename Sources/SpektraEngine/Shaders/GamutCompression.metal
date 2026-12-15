@@ -103,3 +103,77 @@ kernel void compress_cam16ucs(texture2d<float, access::read> input [[texture(0)]
     cone = sign(rgb_a - 0.1f) * 100.0f / p.f_l * spow(27.13f * offset / (400.0f - offset), 1.0f / 0.42f);
     output.write(float4(p.from_cone * cone, 1.0f), gid);
 }
+
+// Colour-science's OkLab and Safdar 2017 JzAzBz transforms. The Jz scale uses
+// a 100 cd/m² reference white. Matrix literals here are rows, multiplied on the left.
+static float3 polar_forward(float3 xyz, uint mode) {
+    if (mode == 3) {
+        float3 adapted = float3(1.15f*xyz.x-0.15f*xyz.z, 0.66f*xyz.y+0.34f*xyz.x, xyz.z);
+        float3 lms = adapted * float3x3(float3(.41478972,.579999,.014648),
+            float3(-.20151,1.120649,.0531008),float3(-.0166008,.2648,.6684799));
+        float3 p = sign(lms)*powr(abs(lms)*.01f, .1593017578125f);
+        float3 q = (.8359375f + 18.8515625f*p)/(1.0f+18.6875f*p);
+        float3 r = sign(q)*powr(abs(q),134.034375f);
+        float i = .5f*(r.x+r.y);
+        return float3(.44f*i/(1-.56f*i)-1.62955e-11f,
+                      dot(r,float3(3.524,-4.066708,.542708)),dot(r,float3(.199076,1.096799,-1.295875)));
+    }
+    float3 v = xyz * float3x3(float3(.81893301,.36186674,-.12885971),
+        float3(.03298454,.92931187,.03614564),float3(.04820030,.26436627,.63385171));
+    float3 lab = (sign(v)*powr(abs(v),1.f/3.f)) * float3x3(float3(.21045426,.79361779,-.00407205),
+        float3(1.9779985,-2.42859221,.45059371),float3(.02590404,.78277177,-.80867577));
+    if (mode == 2) {
+        float a = lab.x * (1.206f/1.03f);
+        float t = a - .206f;
+        lab.x = .5f*(t + sqrt(t*t + .12f*a));
+    }
+    return lab;
+}
+
+static float3 polar_inverse(float3 lab, uint mode) {
+    if (mode == 3) {
+        float j = lab.x + 1.62955e-11f;
+        lab.x = j/(.44f + .56f*j);
+        float3 r = lab * float3x3(float3(1,.13860504,.05804732),
+            float3(1,-.13860504,-.05804732),float3(1,-.09601924,-.8118919));
+        float3 q = sign(r)*powr(abs(r),1.f/134.034375f);
+        float3 p = max(q-.8359375f,0.f)/(18.8515625f-18.6875f*q);
+        float3 xyz = (100.f*sign(p)*powr(abs(p),1.f/.1593017578125f)) *
+            float3x3(float3(1.92422644,-1.00479231,.0376514),float3(.35031676,.72648119,-.06538442),
+                     float3(-.09098281,-.31272829,1.52276656));
+        xyz.x = (xyz.x+.15f*xyz.z)/1.15f;
+        xyz.y = (xyz.y-.34f*xyz.x)/.66f;
+        return xyz;
+    }
+    if (mode == 2) lab.x = lab.x*(lab.x+.206f)/((1.206f/1.03f)*(lab.x+.03f));
+    float3 v = lab * float3x3(float3(1,.39633779,.21580376),float3(1,-.10556134,-.06385417),
+                             float3(1,-.08948418,-1.29148554));
+    return (v*v*v) * float3x3(float3(1.22701385,-.55779998,.28125615),
+        float3(-.04058018,1.11225687,-.07167668),float3(-.07638128,-.42148198,1.58616322));
+}
+
+kernel void compress_alternate(texture2d<float,access::read_write> image [[texture(0)]],
+    constant float3x3 &forward [[buffer(0)]], constant float3x3 &inverse [[buffer(1)]],
+    constant float3 &knee [[buffer(2)]], constant float4 &light [[buffer(3)]],
+    constant uint &mode [[buffer(4)]], constant float *limits [[buffer(5)]],
+    uint2 gid [[thread_position_in_grid]]) {
+    float3 rgb = image.read(gid).rgb;
+    if (mode == 0) {
+        float peak = max(max(rgb.x,rgb.y),rgb.z);
+        if (peak > 1e-12f) for (uint c=0; c<3; ++c)
+            rgb[c] = peak*(1.f-reinhard_knee((peak-rgb[c])/peak,knee));
+    } else {
+        float3 lab = polar_forward(forward*rgb, mode);
+        if (light.z > 0) lab.x = light.w*reinhard_knee(lab.x/light.w, light.xyz);
+        float h = (atan2(lab.z,lab.y)+M_PI_F)*(360.f/M_PI_F);
+        float v = 63.f*saturate(mode == 3 ? (lab.x-.002f)/.178f : (lab.x-.02f)/.98f);
+        uint row = min(62u,uint(v)), x = uint(h)%720, y=(x+1)%720;
+        uint a = row*720+x, b = row*720+y;
+        float limit = max(1e-9f,mix(mix(limits[a],limits[b],fract(h)),
+                    mix(limits[a+720],limits[b+720],fract(h)),v-float(row)));
+        float c = length(lab.yz);
+        lab.yz *= reinhard_knee(c/limit,knee)*limit/max(c,1e-20f);
+        rgb = inverse*polar_inverse(lab,mode);
+    }
+    image.write(float4(rgb,1),gid);
+}

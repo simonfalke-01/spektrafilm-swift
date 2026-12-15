@@ -11,11 +11,28 @@ public struct Parameters: Codable, Sendable, Equatable {
     public var scanner = Scanner()
     public var io = IO()
     public var settings = Settings()
+    public var debug = Debug()
+    public var taps = Taps()
+
+    public struct Debug: Codable, Sendable, Equatable {
+        public var deactivateSpatialEffects = false
+        public var deactivateStochasticEffects = false
+        public var printTimings = false
+        public var lutMode = false
+    }
+    public struct Taps: Codable, Sendable, Equatable {
+        public var inject: String?
+        public var collect: String?
+    }
 
     public init() {}
 
-    /// Spektrafilm's `ScannerParams`. Black/white correction is not ported (off by default).
+    /// Scanner optics and reference levels.
     public struct Scanner: Codable, Sendable, Equatable {
+        public var whiteCorrection = false
+        public var blackCorrection = false
+        public var whiteLevel = 0.98
+        public var blackLevel = 0.01
         /// Gaussian σ of the scanner lens, in pixels.
         public var lensBlur = 0.0
         /// σ in pixels, amount; either 0 is off.
@@ -25,15 +42,16 @@ public struct Parameters: Codable, Sendable, Equatable {
     public struct Camera: Codable, Sendable, Equatable {
         public var exposureCompensationEv = 0.0
         public var autoExposure = true
+        public var autoExposureMethod = "center_weighted"
+        public var filterUv = [0.0, 410, 8]
+        public var filterIr = [0.0, 675, 15]
         public var lensBlurUm = 0.0
         public var filmFormatMm = 35.0
         public var diffusionFilter = DiffusionFilter()
     }
 
     /// Spektrafilm's `DiffusionFilterParams`: a diffusion filter on the lens (Pro-Mist and the
-    /// like), which spreads part of the light into a glow around bright areas
-    /// (``GPU/encodeDiffusionFilter(on:input:filter:pixelSizeUm:)``). Its per-group fine-tuning
-    /// (`core_intensity` … `bloom_size`) is not ported (1, no change, by default).
+    /// like), with independent core, halo and bloom controls.
     public struct DiffusionFilter: Codable, Sendable, Hashable {
         public var active = false
         public var filterFamily = Family.blackProMist
@@ -44,6 +62,12 @@ public struct Parameters: Codable, Sendable, Equatable {
         /// Added to the family's halo warmth: above 0 the halo's outer rim is warmer and its inner
         /// part cooler, below 0 the reverse.
         public var haloWarmth = 0.0
+        public var coreIntensity = 1.0
+        public var coreSize = 1.0
+        public var haloIntensity = 1.0
+        public var haloSize = 1.0
+        public var bloomIntensity = 1.0
+        public var bloomSize = 1.0
 
         public enum Family: String, Codable, Sendable, CaseIterable {
             case glimmerglass
@@ -64,12 +88,15 @@ public struct Parameters: Codable, Sendable, Equatable {
         public var outputGamutCompress = OutputGamutCompressSpec()
         /// Scan the developed film itself (slides, or viewing the negative) instead of a print.
         public var scanFilm = false
+        public var crop = false
+        public var cropCenter = [0.5, 0.5]
+        public var cropSize = [0.1, 0.1]
+        public var upscaleFactor = 1.0
     }
 
     /// Spektrafilm's `InputGamutCompressSpec`.
     public struct InputGamutCompressSpec: Codable, Sendable, Hashable {
         public var active = true
-        /// Only `xy` is ported.
         public var algorithm = "xy"
         /// Reinhard knee (threshold, limit, power).
         public var knee = [0.0, 1.0, 6.0]
@@ -77,7 +104,6 @@ public struct Parameters: Codable, Sendable, Equatable {
 
     /// Spektrafilm's `OutputGamutCompressSpec`.
     public struct OutputGamutCompressSpec: Codable, Sendable, Hashable {
-        /// Only `cam16ucs` and `off` are ported.
         public var algorithm = "cam16ucs"
         /// Reinhard knee on chroma / C_max (threshold, limit, power).
         public var knee = [0.0, 1.0, 6.0]
@@ -89,12 +115,22 @@ public struct Parameters: Codable, Sendable, Equatable {
 extension Parameters {
     public struct Settings: Codable, Sendable, Equatable {
         public var applyHanatos2025AdaptationWindow = true
+        public var applyHanatos2025AdaptationSurface = false
+        public var spectralGaussianBlur = 0.0
+        public var rgbToRawMethod = "hanatos2025"
+        public var previewMode = false
+        public var previewMaxSize = 640
+        public var useEnlargerLut = false
+        public var useScannerLut = false
+        public var lutResolution = 17
+        public var useFastStats = false
         public var neutralPrintFiltersFromDatabase = true
     }
 
     /// `digest_params` with `settings.preview_mode`: the preview leaves out the blurs and grain
     /// (scatter and halation stay).
     public mutating func applyPreviewMode() {
+        settings.previewMode = true
         enlarger.lensBlur = 0
         filmRender.dirCouplers.diffusionSizeUm = 0
         filmRender.grain.active = false
@@ -221,11 +257,13 @@ extension Parameters {
         public var halation = Halation()
         public var dirCouplers = DirCouplers()
         public var grain = Grain()
+        public var glare = Glare()
     }
 
-    /// Spektrafilm's `GrainParams`. Only the sub-layer model is ported (`sublayers_active`, the
-    /// default).
+    /// Spektrafilm's `GrainParams`.
     public struct Grain: Codable, Sendable, Equatable {
+        public var sublayersActive = true
+        public var nSubLayers = 1
         public var active = true
         /// Area of one silver halide particle in µm², before the scales.
         public var particleAreaUm2 = 0.2

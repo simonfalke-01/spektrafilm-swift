@@ -17,7 +17,7 @@ as it is. Run it after tools/export_tables.py, which rewrites the neutral print 
 entries added here, and after tools/golden.py, whose Portra 400 cases it reads. With
 `--resources <folder>` it only adds the bundled data to that folder (tools/check-upstream.sh).
 
-Bundled data (Engine/Sources/SpektraEngine/Resources/, committed)
+Bundled data (Sources/SpektraEngine/Resources/, committed)
 - profiles/kodak_doublex.json, kodak_trix.json, kodak_2302.json: copied unchanged (CC BY-SA 4.0).
 - neutral_print_filters.json: dev's entries for those stocks, as the film or as the print. Every
   other entry stays main's (dev refitted the colour ones).
@@ -67,7 +67,7 @@ from spektrafilm.runtime.pipeline import SimulationPipeline
 from spektrafilm.utils.gamut_compression import OutputGamutCompressSpec
 
 REPOSITORY = Path(__file__).resolve().parent.parent
-RESOURCES = REPOSITORY / "Engine/Sources/SpektraEngine/Resources"
+RESOURCES = REPOSITORY / "Sources/SpektraEngine/Resources"
 GOLDEN = REPOSITORY / "golden"
 REFERENCE_COMMIT = "6cd00c8d4f30b5b550f50f4bbd3753c9f2a48507"
 STOCKS = ("kodak_doublex", "kodak_trix", "kodak_2302")

@@ -127,9 +127,21 @@ public struct Controls: Codable, Sendable, Hashable {
             \.cameraDiffusion.strength: diffusionStrength,
             \.cameraDiffusion.spatialScale: diffusionSize,
             \.cameraDiffusion.haloWarmth: diffusionWarmth,
+            \.cameraDiffusion.coreIntensity: diffusionSize,
+            \.cameraDiffusion.coreSize: diffusionSize,
+            \.cameraDiffusion.haloIntensity: diffusionSize,
+            \.cameraDiffusion.haloSize: diffusionSize,
+            \.cameraDiffusion.bloomIntensity: diffusionSize,
+            \.cameraDiffusion.bloomSize: diffusionSize,
             \.enlargerDiffusion.strength: diffusionStrength,
             \.enlargerDiffusion.spatialScale: diffusionSize,
             \.enlargerDiffusion.haloWarmth: diffusionWarmth,
+            \.enlargerDiffusion.coreIntensity: diffusionSize,
+            \.enlargerDiffusion.coreSize: diffusionSize,
+            \.enlargerDiffusion.haloIntensity: diffusionSize,
+            \.enlargerDiffusion.haloSize: diffusionSize,
+            \.enlargerDiffusion.bloomIntensity: diffusionSize,
+            \.enlargerDiffusion.bloomSize: diffusionSize,
         ]
     }()
 
