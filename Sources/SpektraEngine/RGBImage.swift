@@ -83,7 +83,7 @@ public struct RGBImage: Sendable {
     }
 
     /// `image` rendered into ``workingColorSpace``.
-    private init(rendering image: CIImage) {
+    public init(rendering image: CIImage) {
         let extent = image.extent.integral
         let (width, height) = (Int(extent.width), Int(extent.height))
         var rgba = [Float](repeating: 0, count: width * height * 4)
@@ -93,7 +93,7 @@ public struct RGBImage: Sendable {
     }
 
     /// The pixels as Core Image's image, in ``workingColorSpace``.
-    var ciImage: CIImage {
+    public var ciImage: CIImage {
         let rgba = rgba(fromRGB: pixels, width: width, height: height, alpha: 1)
         return CIImage(bitmapData: Data(bytes: rgba, count: rgba.count * 4), bytesPerRow: width * 16,
                        size: CGSize(width: width, height: height), format: .RGBAf, colorSpace: Self.workingColorSpace)
@@ -103,7 +103,7 @@ public struct RGBImage: Sendable {
     /// screen. Python's `resize_for_preview` resizes bilinearly after an anti-aliasing blur;
     /// Lanczos does both in one. The edges are extended before scaling so the border pixels keep
     /// full coverage. At least 1 px on a side: a texture can't be empty.
-    static func scaledDown(_ image: CIImage, maxPixels: Int) -> CIImage {
+    public static func scaledDown(_ image: CIImage, maxPixels: Int) -> CIImage {
         let (width, height) = (image.extent.width, image.extent.height)
         let scale = Double(maxPixels) / Double(max(width, height))
         guard scale < 1 else { return image }

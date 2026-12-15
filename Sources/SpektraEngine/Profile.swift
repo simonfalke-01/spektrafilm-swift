@@ -36,6 +36,14 @@ public struct Profile: Decodable, Sendable {
         return developed
     }
 
+    /// Remap dye spectra only, leaving the sensitivity and characteristic curves intact.
+    public func reorderingDyes(_ order: [Int]) throws -> Profile {
+        guard order.sorted() == [0,1,2] else { throw PipelineError.invalid("Invalid dye order") }
+        var result = self
+        result.data.channelDensity = data.channelDensity.map { SIMD3($0[order[0]], $0[order[1]], $0[order[2]]) }
+        return result
+    }
+
     public static func load(_ stock: String) throws -> Profile {
         let url = resources.appending(components: "profiles", "\(stock).json")
         return try JSONDecoder().decode(Profile.self, from: Data(contentsOf: url))
@@ -91,7 +99,7 @@ public struct ProfileData: DecodableWithConfiguration, Sendable {
     public let hanatos2025AdaptationWindowParams: [Double]
     /// 3 × 15 for colour films, empty for papers and black-and-white stocks.
     public let hanatos2025AdaptationSurfaceParams: [[Double]]
-    public let channelDensity: [SIMD3<Double>]
+    public fileprivate(set) var channelDensity: [SIMD3<Double>]
     public fileprivate(set) var baseDensity: [Double]
     public let logExposure: [Double]
     public fileprivate(set) var densityCurves: [SIMD3<Double>]

@@ -97,7 +97,7 @@ extension Parameters {
 
 /// A reusable single-owner render session. Inputs and taps are interleaved RGB float buffers.
 public final class FilmPipeline {
-    public let film, paper: Profile
+    public private(set) var film, paper: Profile
     public let gpu: GPU
     private let tables: Tables
     private let cache = SimulationCache()
@@ -114,12 +114,20 @@ public final class FilmPipeline {
         tables = try Tables.load()
     }
 
+    /// Change stocks while retaining the Metal device, shaders and spectral cache.
+    public func select(film: Profile, paper: Profile) {
+        self.film = film
+        self.paper = paper
+        last = nil
+    }
+
     public func process(_ source: RGBImage, parameters: Parameters = Parameters(),
-                        inject: String? = nil, collect: String? = nil, fast: Bool = false) throws -> RGBImage {
+                        inject: String? = nil, collect: String? = nil, fast: Bool = false, digested: Bool = false,
+                        meteredEV: Double? = nil) throws -> RGBImage {
         let start = ContinuousClock.now
         timings.removeAll(keepingCapacity: true)
         var p = parameters
-        try p.digest(film: film, paper: paper)
+        if !digested { try p.digest(film: film, paper: paper) }
         try p.validate(tables)
         let taps = ["rgb_in","rgb_pre","log_e_film","cmy_film"] + (p.io.scanFilm ? [] : ["log_e_print","cmy_print"]) + ["rgb_out"]
         guard let first = taps.firstIndex(of: inject ?? p.taps.inject ?? "rgb_in"),
@@ -135,7 +143,7 @@ public final class FilmPipeline {
                 throw PipelineError.invalid("Unknown input colour space")
             }
             if p.camera.autoExposure {
-                ev = autoExposureEV(of: source, colourSpace: space, cctfDecoding: p.io.inputCctfDecoding,
+                ev = meteredEV ?? autoExposureEV(of: source, colourSpace: space, cctfDecoding: p.io.inputCctfDecoding,
                                     method: p.camera.autoExposureMethod)
             }
             image = try source.prepared(p.io)
