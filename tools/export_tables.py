@@ -45,7 +45,10 @@ from spektrafilm.utils.gamut_compression import spectral_locus_xy
 REFERENCE_COMMIT = "3bb2c2d2801ff68b92019cf1dbcbb133d60832bc"
 OUT = Path(__file__).resolve().parent.parent / "Sources/SpektraEngine/Resources"
 
-ILLUMINANTS = ["D50", "D55", "D65", "T", "K75P", "TH-KG3", "TH-KG3-L"]
+# BB3100 and BB3200 are the reference illuminants of the tungsten stocks tools/negs_stocks.py adds
+# (BB3100: Fujifilm 64T Type II; BB3200: CineStill 800T, Eterna 500, Eterna Vivid 500), made as
+# `standard_illuminant` makes any "BB<kelvin>": colour-science's black body, normalised to a mean of 1.
+ILLUMINANTS = ["D50", "D55", "D65", "T", "K75P", "TH-KG3", "TH-KG3-L", "BB3100", "BB3200"]
 
 # Transfer functions as colour-science 0.4.7 defines them for each space Spektrafilm offers.
 COLOUR_SPACES = {

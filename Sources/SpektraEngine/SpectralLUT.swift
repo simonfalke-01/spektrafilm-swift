@@ -5,12 +5,12 @@ import simd
 /// The tc LUT a film is exposed through (`SpectralLUTService.get_filming_tc_lut`): its raw
 /// response to the hanatos2025 spectra with the input gamut compression baked in. Of the
 /// parameters it reads only those in ``SimulationCache/FilmingLUTKey``, which caches it.
-func filmingTCLUT(film: Profile, parameters: Parameters, tables: Tables, spectra: NPYArray) -> [SIMD3<Double>] {
-    let referenceIlluminant = tables.illuminants[film.info.referenceIlluminant]!
+func filmingTCLUT(film: Profile, parameters: Parameters, tables: Tables, spectra: NPYArray) throws -> [SIMD3<Double>] {
+    let referenceIlluminant = try tables.illuminant(film.info.referenceIlluminant)
     // A black-and-white film's profile has no window: its sensitivity is used as measured.
     let window = film.data.hanatos2025AdaptationWindowParams
     var raw = hanatos2025RawLUT(
-        spectra: spectra, sensitivity: filteredSensitivity(film, camera: parameters.camera, tables: tables),
+        spectra: spectra, sensitivity: try filteredSensitivity(film, camera: parameters.camera, tables: tables),
         windowParams: parameters.settings.applyHanatos2025AdaptationWindow && !window.isEmpty ? window : nil,
         referenceIlluminant: referenceIlluminant, wavelengths: tables.wavelengths,
         blur: parameters.settings.spectralGaussianBlur)
@@ -101,10 +101,10 @@ func cubicLookup(_ lut: [SIMD3<Double>], size: Int, at coordinate: SIMD2<Double>
     return weightSum != 0 ? sum / weightSum : sum
 }
 
-func filteredSensitivity(_ film: Profile, camera: Parameters.Camera, tables: Tables) -> [SIMD3<Double>] {
+func filteredSensitivity(_ film: Profile, camera: Parameters.Camera, tables: Tables) throws -> [SIMD3<Double>] {
     let sensitivity = film.data.sensitivity
     guard camera.filterUv[0] > 0 || camera.filterIr[0] > 0 else { return sensitivity }
-    let light = tables.illuminants[film.info.referenceIlluminant]!
+    let light = try tables.illuminant(film.info.referenceIlluminant)
     func edge(_ wavelength: Double, _ filter: [Double], _ sign: Double) -> Double {
         let strength = min(max(filter[0], 0), 1)
         return 1 + strength * 0.5 * (erf(sign * (wavelength - filter[1]) / filter[2]) - 1)
@@ -140,8 +140,8 @@ private func blurSensitivity(_ values: [SIMD3<Double>], sigma: Double) -> [SIMD3
 func mallettMatrix(film: Profile, camera: Parameters.Camera, tables: Tables) throws -> simd_double3x3 {
     let basis = try JSONDecoder().decode([SIMD3<Double>].self,
         from: Data(contentsOf: resources.appending(component: "mallett2019.json")))
-    let sensitivity = filteredSensitivity(film, camera: camera, tables: tables)
-    let light = tables.illuminants[film.info.referenceIlluminant]!
+    let sensitivity = try filteredSensitivity(film, camera: camera, tables: tables)
+    let light = try tables.illuminant(film.info.referenceIlluminant)
     var columns = Array(repeating: SIMD3<Double>.zero, count: 3)
     var normal = 0.0
     for i in light.indices {

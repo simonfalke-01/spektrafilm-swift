@@ -112,7 +112,7 @@ private func readings(centreWeighted ev: Double) -> MeteringReadings {
 /// views exactly the slides directly, leaving every other control as it was.
 @Test(.tags(.logic)) func choosingAFilmSetsItsPaperAndViewsSlides() throws {
     let films = try Profile.stocks().map(Profile.load).map(\.info).filter { $0.stage == .filming }
-    #expect(films.count == 22)
+    #expect(films.count == 68)
     var start = try variedControls()
     start.paper = "kodak_2393"  // no film's target print
     var slides: [String] = []
@@ -131,7 +131,13 @@ private func readings(centreWeighted ev: Double) -> MeteringReadings {
             slides.append(film.stock)
         }
     }
-    #expect(slides.sorted() == ["fujifilm_provia_100f", "fujifilm_velvia_100", "kodak_ektachrome_100", "kodak_kodachrome_64", "kodak_trix"])
+    #expect(slides.sorted() == [
+        "agfa_agfachrome_100", "agfa_agfachrome_200", "agfa_agfachrome_50", "fotufilm_infrared_color", "fujifilm_64t_type_ii",
+        "fujifilm_astia_100f", "fujifilm_provia_100f", "fujifilm_provia_400f", "fujifilm_provia_400x", "fujifilm_sensia_100",
+        "fujifilm_sensia_200", "fujifilm_sensia_400", "fujifilm_velvia_100", "fujifilm_velvia_100f", "fujifilm_velvia_50",
+        "kodak_aerochrome_1443", "kodak_ektachrome_100", "kodak_kodachrome_200", "kodak_kodachrome_25", "kodak_kodachrome_64",
+        "kodak_trix",
+    ])
     // A film that isn't there: only the film changes.
     #expect(start.choosing(film: "unknown", from: films).paper == start.paper)
 }

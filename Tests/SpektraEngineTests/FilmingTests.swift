@@ -49,7 +49,7 @@ func preprocessMatchesRGBPre(caseName: String) throws {
 func rawLUTMatchesPython(film: String) throws {
     var parameters = Parameters()
     parameters.io.inputGamutCompress.active = false
-    let lut = filmingTCLUT(film: try Profile.load(film), parameters: parameters, tables: try Tables.load(),
+    let lut = try filmingTCLUT(film: try Profile.load(film), parameters: parameters, tables: try Tables.load(),
                            spectra: try Tables.loadSpectraLUT())
     let reference = try golden("primitives", "tc_lut_raw_\(film)")
     let difference = Difference(lut.flatMap { [$0.x, $0.y, $0.z] }, reference.values, floor: 1e-3)
@@ -60,7 +60,7 @@ func rawLUTMatchesPython(film: String) throws {
 @Test(.tags(.parity), arguments: goldenCases.filter { $0.hasPrefix("chart") })
 func filmingLUTMatchesPython(caseName: String) throws {
     let golden = try GoldenCase(caseName)
-    let lut = filmingTCLUT(film: try Profile.load(golden.film), parameters: golden.params, tables: try Tables.load(),
+    let lut = try filmingTCLUT(film: try Profile.load(golden.film), parameters: golden.params, tables: try Tables.load(),
                            spectra: try Tables.loadSpectraLUT())
     let reference = try SpektraEngineTests.golden(caseName, "tc_lut")
     let difference = Difference(lut.flatMap { [$0.x, $0.y, $0.z] }, reference.values, floor: 1e-3)

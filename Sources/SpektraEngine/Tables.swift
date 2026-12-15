@@ -29,6 +29,14 @@ public struct Tables: Decodable, Sendable {
         public let gamma: Double?
     }
 
+    /// The illuminant `name`'s spectrum (``illuminants``). A name the tables don't have, such as a
+    /// profile's reference illuminant `tools/export_tables.py` didn't export, is an error rather
+    /// than a crash, so a profile naming one fails cleanly when it's rendered.
+    public func illuminant(_ name: String) throws -> [Double] {
+        guard let spectrum = illuminants[name] else { throw PipelineError.invalid("Unknown illuminant \(name)") }
+        return spectrum
+    }
+
     /// xy chromaticity of an illuminant spectrum under the CMFs (`_illuminant_to_xy`).
     public func chromaticity(of spectrum: [Double]) -> SIMD2<Double> {
         let xyz = zip(spectrum, cmfs).reduce(SIMD3<Double>.zero) { $0 + $1.0 * $1.1 }

@@ -114,7 +114,7 @@ private func macStep(_ portCase: PortCase, in folder: URL, gpu: GPU) throws -> M
     case "tc_lut":
         let (film, spectra) = (try Profile.load(photo.film), try Tables.loadSpectraLUT())
         return onCPU(shape: [192, 192, 3]) {
-            scalars(filmingTCLUT(film: film, parameters: photo.params, tables: tables, spectra: spectra))
+            scalars(try filmingTCLUT(film: film, parameters: photo.params, tables: tables, spectra: spectra))
         }
     case "boost":
         let input = try input()

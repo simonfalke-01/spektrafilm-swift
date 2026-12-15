@@ -86,7 +86,7 @@ private func run(_ caseName: String, from input: String,
 @Test(.tags(.parity), arguments: blackAndWhiteCases.filter { $0.hasPrefix("chart") })
 func blackAndWhiteFilmingLUTMatchesDev(caseName: String) throws {
     let golden = try BlackAndWhiteCase(caseName)
-    let lut = filmingTCLUT(film: golden.film, parameters: golden.parameters, tables: try Tables.load(),
+    let lut = try filmingTCLUT(film: golden.film, parameters: golden.parameters, tables: try Tables.load(),
                            spectra: try Tables.loadSpectraLUT())
     let difference = Difference(lut.flatMap { [$0.x, $0.y, $0.z] }, try tap(caseName, "tc_lut").pixels, floor: 1e-3)
     expectParity(difference.maxRelative, below: 1e-6, "compressed tc LUT max rel", case: caseName)

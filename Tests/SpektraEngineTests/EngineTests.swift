@@ -299,10 +299,10 @@ func controlsDigestLikePython(caseName: String) throws {
 }
 
 /// The pickers' lists: Spektrafilm's `FilmStocks` and `PrintPapers` with its black-and-white
-/// stocks, and every film's target print among the papers.
+/// stocks and the stocks from Negs, and every film's target print among the papers.
 @Test(.tags(.logic)) func stockLists() throws {
     let engine = try Engine()
-    #expect(engine.films.count == 22 && engine.papers.count == 9)
+    #expect(engine.films.count == 68 && engine.papers.count == 14)
     let papers = Set(engine.papers.map(\.stock))
     #expect(engine.films.compactMap(\.targetPrint).allSatisfy(papers.contains))
 }
@@ -862,7 +862,7 @@ extension PhotoOpeningTests {
             controls.paper = paper.stock
             return controls
         }
-        #expect(films.count == 22 && papers.count == 9)
+        #expect(films.count == 68 && papers.count == 14)
         var doubleXOnColour = Controls()
         doubleXOnColour.film = "kodak_doublex"
         for controls in films + papers + [doubleXOnColour] {

@@ -4,7 +4,8 @@ import Testing
 
 @Test(.tags(.logic)) func allProfilesLoad() throws {
     let stocks = try Profile.stocks()
-    #expect(stocks.count == 31)
+    // Spektrafilm main's 28, dev's three black-and-white stocks and the 51 from Negs (tools/negs_stocks.py).
+    #expect(stocks.count == 82)
     var blackAndWhite: [String] = []
     for stock in stocks {
         let profile = try Profile.load(stock)
@@ -21,7 +22,9 @@ import Testing
             #expect(data.developments.isEmpty)
             if profile.info.stage == .filming {
                 #expect(data.hanatos2025AdaptationWindowParams.count == 4)
-                #expect(data.hanatos2025AdaptationSurfaceParams.count == 3)
+                // Spektrafilm's films have an adaptation surface; Negs' have none, which leaves the
+                // surface, off by default, a no-op.
+                #expect([0, 3].contains(data.hanatos2025AdaptationSurfaceParams.count), "\(stock)")
             }
         case .blackAndWhite:
             blackAndWhite.append(stock)
@@ -115,6 +118,9 @@ import Testing
     #expect(tables.cmfs[35] == SIMD3(0.5120500999999994, 1.0000000000000004, 0.005749999000000004))
     #expect(tables.illuminants["TH-KG3"]?[40] == 1.4771790396751106)
     #expect(tables.illuminants["K75P"]?[10] == 1.217982861892341)
+    // The tungsten Negs stocks' black bodies (`standard_illuminant("BB3100")`, `("BB3200")`).
+    #expect(tables.illuminants["BB3100"]?[40] == 1.0257870782910974)
+    #expect(tables.illuminants["BB3200"]?[40] == 1.044056219635459)
     #expect(tables.dichroicFilters[30] == SIMD3(1.0, 5.686362830603642e-08, 0.9505199229902971))
     #expect(tables.colourSpaces["ProPhoto RGB"]?.rgbToXYZ[0] == SIMD3(0.7977, 0.1352, 0.0313))
     #expect(tables.colourSpaces.count == 7 && tables.chromaticAdaptation.count == 3)

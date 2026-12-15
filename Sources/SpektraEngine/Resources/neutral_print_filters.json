@@ -110,6 +110,236 @@
                 0.0,
                 86.40714403288717,
                 103.78212147454893
+            ],
+            "agfa_agfachrome_100": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "agfa_agfachrome_200": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "agfa_agfachrome_50": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "agfa_portrait_xps_160": [
+                0,
+                56.9728,
+                48.1873
+            ],
+            "cinestill_400d": [
+                0,
+                44.309,
+                42.4342
+            ],
+            "cinestill_800t": [
+                0,
+                36.9819,
+                38.2163
+            ],
+            "fotufilm_infrared_color": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_64t_type_ii": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_astia_100f": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_eterna_250": [
+                0,
+                52.1221,
+                65.8062
+            ],
+            "fujifilm_eterna_250d": [
+                0,
+                41.199,
+                47.6549
+            ],
+            "fujifilm_eterna_400": [
+                0,
+                51.1304,
+                69.5672
+            ],
+            "fujifilm_eterna_500": [
+                0,
+                42.0695,
+                54.5618
+            ],
+            "fujifilm_eterna_vivid_160": [
+                0,
+                65.6057,
+                78.3415
+            ],
+            "fujifilm_eterna_vivid_250d": [
+                0,
+                53.0118,
+                66.1219
+            ],
+            "fujifilm_eterna_vivid_500": [
+                0,
+                38.4057,
+                53.8937
+            ],
+            "fujifilm_f64d": [
+                0,
+                58.2175,
+                57.9667
+            ],
+            "fujifilm_pro_160c": [
+                0,
+                43.5798,
+                34.9139
+            ],
+            "fujifilm_pro_160ns": [
+                0,
+                35.6054,
+                45.3624
+            ],
+            "fujifilm_pro_160s": [
+                0,
+                44.4183,
+                39.1735
+            ],
+            "fujifilm_pro_800z": [
+                0,
+                41.9396,
+                33.3267
+            ],
+            "fujifilm_provia_400f": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_provia_400x": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_reala_100": [
+                0,
+                47.988,
+                62.431
+            ],
+            "fujifilm_reala_500d": [
+                0,
+                35.7873,
+                39.0865
+            ],
+            "fujifilm_reala_ace": [
+                0,
+                48.2162,
+                55.1083
+            ],
+            "fujifilm_sensia_100": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_sensia_200": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_sensia_400": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_superia_1600": [
+                0,
+                50.161,
+                42.9714
+            ],
+            "fujifilm_superia_200": [
+                0,
+                47.341,
+                66.8898
+            ],
+            "fujifilm_true_definition_400": [
+                0,
+                47.4763,
+                63.2361
+            ],
+            "fujifilm_velvia_100f": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_velvia_50": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "kodak_aerochrome_1443": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "kodak_aerocolor_2460": [
+                0,
+                88.3179,
+                93.4104
+            ],
+            "kodak_exr_100t": [
+                0,
+                62.0933,
+                43.7417
+            ],
+            "kodak_kodachrome_200": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "kodak_kodachrome_25": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "kodak_kodacolor_100": [
+                0,
+                52.5898,
+                52.9614
+            ],
+            "kodak_portra_400nc": [
+                0,
+                53.9506,
+                43.3631
+            ],
+            "kodak_portra_400vc": [
+                0,
+                50.032,
+                41.3744
+            ],
+            "konica_professional_160": [
+                0,
+                44.9101,
+                42.1967
+            ],
+            "lomography_color_100": [
+                0,
+                62.5694,
+                58.6758
+            ],
+            "lomography_lomochrome_metropolis": [
+                0,
+                56.735,
+                45.9857
+            ],
+            "lomography_lomochrome_turquoise": [
+                0,
+                56.3582,
+                45.1341
             ]
         }
     },
@@ -224,6 +454,236 @@
                 0.0,
                 91.7869818289745,
                 110.05575864327457
+            ],
+            "agfa_agfachrome_100": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "agfa_agfachrome_200": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "agfa_agfachrome_50": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "agfa_portrait_xps_160": [
+                0,
+                61.911,
+                54.423
+            ],
+            "cinestill_400d": [
+                0,
+                49.4265,
+                48.6657
+            ],
+            "cinestill_800t": [
+                0,
+                42.1662,
+                44.5693
+            ],
+            "fotufilm_infrared_color": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_64t_type_ii": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_astia_100f": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_eterna_250": [
+                0,
+                57.4319,
+                72.1482
+            ],
+            "fujifilm_eterna_250d": [
+                0,
+                46.3331,
+                53.9315
+            ],
+            "fujifilm_eterna_400": [
+                0,
+                56.4146,
+                75.8814
+            ],
+            "fujifilm_eterna_500": [
+                0,
+                47.237,
+                60.8535
+            ],
+            "fujifilm_eterna_vivid_160": [
+                0,
+                70.9393,
+                84.6601
+            ],
+            "fujifilm_eterna_vivid_250d": [
+                0,
+                58.2542,
+                72.4022
+            ],
+            "fujifilm_eterna_vivid_500": [
+                0,
+                43.5751,
+                60.2005
+            ],
+            "fujifilm_f64d": [
+                0,
+                63.3573,
+                64.2596
+            ],
+            "fujifilm_pro_160c": [
+                0,
+                48.5104,
+                41.276
+            ],
+            "fujifilm_pro_160ns": [
+                0,
+                40.6906,
+                51.7173
+            ],
+            "fujifilm_pro_160s": [
+                0,
+                49.3759,
+                45.5094
+            ],
+            "fujifilm_pro_800z": [
+                0,
+                46.938,
+                39.643
+            ],
+            "fujifilm_provia_400f": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_provia_400x": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_reala_100": [
+                0,
+                53.1007,
+                68.7314
+            ],
+            "fujifilm_reala_500d": [
+                0,
+                40.873,
+                45.3428
+            ],
+            "fujifilm_reala_ace": [
+                0,
+                53.272,
+                61.3904
+            ],
+            "fujifilm_sensia_100": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_sensia_200": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_sensia_400": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_superia_1600": [
+                0,
+                55.2035,
+                49.2869
+            ],
+            "fujifilm_superia_200": [
+                0,
+                52.3994,
+                73.0804
+            ],
+            "fujifilm_true_definition_400": [
+                0,
+                52.6542,
+                69.498
+            ],
+            "fujifilm_velvia_100f": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_velvia_50": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "kodak_aerochrome_1443": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "kodak_aerocolor_2460": [
+                0,
+                93.643,
+                99.6893
+            ],
+            "kodak_exr_100t": [
+                0,
+                67.2857,
+                50.0601
+            ],
+            "kodak_kodachrome_200": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "kodak_kodachrome_25": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "kodak_kodacolor_100": [
+                0,
+                57.7385,
+                59.3122
+            ],
+            "kodak_portra_400nc": [
+                0,
+                59.0369,
+                49.6658
+            ],
+            "kodak_portra_400vc": [
+                0,
+                55.1048,
+                47.6822
+            ],
+            "konica_professional_160": [
+                0,
+                49.7758,
+                48.4763
+            ],
+            "lomography_color_100": [
+                0,
+                67.7119,
+                64.8872
+            ],
+            "lomography_lomochrome_metropolis": [
+                0,
+                61.7105,
+                51.9618
+            ],
+            "lomography_lomochrome_turquoise": [
+                0,
+                61.383,
+                51.1893
             ]
         }
     },
@@ -338,6 +798,236 @@
                 0.0,
                 84.70207048798446,
                 105.15429652034734
+            ],
+            "agfa_agfachrome_100": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "agfa_agfachrome_200": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "agfa_agfachrome_50": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "agfa_portrait_xps_160": [
+                0,
+                56.9585,
+                50.2338
+            ],
+            "cinestill_400d": [
+                0,
+                42.3357,
+                43.3925
+            ],
+            "cinestill_800t": [
+                0,
+                33.5471,
+                37.2852
+            ],
+            "fotufilm_infrared_color": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_64t_type_ii": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_astia_100f": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_eterna_250": [
+                0,
+                57.3884,
+                73.7647
+            ],
+            "fujifilm_eterna_250d": [
+                0,
+                44.9773,
+                54.0711
+            ],
+            "fujifilm_eterna_400": [
+                0,
+                56.5729,
+                77.7073
+            ],
+            "fujifilm_eterna_500": [
+                0,
+                39.326,
+                54.3026
+            ],
+            "fujifilm_eterna_vivid_160": [
+                0,
+                71.0326,
+                86.4053
+            ],
+            "fujifilm_eterna_vivid_250d": [
+                0,
+                56.6611,
+                72.3937
+            ],
+            "fujifilm_eterna_vivid_500": [
+                0,
+                35.6661,
+                53.654
+            ],
+            "fujifilm_f64d": [
+                0,
+                55.2474,
+                57.0133
+            ],
+            "fujifilm_pro_160c": [
+                0,
+                42.9307,
+                35.9655
+            ],
+            "fujifilm_pro_160ns": [
+                0,
+                33.245,
+                45.083
+            ],
+            "fujifilm_pro_160s": [
+                0,
+                43.1708,
+                39.6508
+            ],
+            "fujifilm_pro_800z": [
+                0,
+                40.7758,
+                34.505
+            ],
+            "fujifilm_provia_400f": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_provia_400x": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_reala_100": [
+                0,
+                46.5953,
+                63.256
+            ],
+            "fujifilm_reala_500d": [
+                0,
+                32.9915,
+                38.4603
+            ],
+            "fujifilm_reala_ace": [
+                0,
+                46.9216,
+                55.7984
+            ],
+            "fujifilm_sensia_100": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_sensia_200": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_sensia_400": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_superia_1600": [
+                0,
+                48.4606,
+                43.3353
+            ],
+            "fujifilm_superia_200": [
+                0,
+                46.071,
+                67.7281
+            ],
+            "fujifilm_true_definition_400": [
+                0,
+                46.4932,
+                65.0424
+            ],
+            "fujifilm_velvia_100f": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_velvia_50": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "kodak_aerochrome_1443": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "kodak_aerocolor_2460": [
+                0,
+                87.0709,
+                94.7052
+            ],
+            "kodak_exr_100t": [
+                0,
+                67.4785,
+                51.6344
+            ],
+            "kodak_kodachrome_200": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "kodak_kodachrome_25": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "kodak_kodacolor_100": [
+                0,
+                51.1596,
+                53.818
+            ],
+            "kodak_portra_400nc": [
+                0,
+                57.4945,
+                49.583
+            ],
+            "kodak_portra_400vc": [
+                0,
+                53.4344,
+                47.4682
+            ],
+            "konica_professional_160": [
+                0,
+                43.4032,
+                42.4008
+            ],
+            "lomography_color_100": [
+                0,
+                60.8079,
+                59.7502
+            ],
+            "lomography_lomochrome_metropolis": [
+                0,
+                54.7615,
+                46.4376
+            ],
+            "lomography_lomochrome_turquoise": [
+                0,
+                54.3668,
+                45.6306
             ]
         }
     },
@@ -452,6 +1142,236 @@
                 0.0,
                 78.98285976720199,
                 101.19070652667169
+            ],
+            "agfa_agfachrome_100": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "agfa_agfachrome_200": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "agfa_agfachrome_50": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "agfa_portrait_xps_160": [
+                0,
+                51.5519,
+                48.3907
+            ],
+            "cinestill_400d": [
+                0,
+                36.8789,
+                39.5043
+            ],
+            "cinestill_800t": [
+                0,
+                28.1778,
+                33.9076
+            ],
+            "fotufilm_infrared_color": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_64t_type_ii": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_astia_100f": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_eterna_250": [
+                0,
+                55.7718,
+                74.8365
+            ],
+            "fujifilm_eterna_250d": [
+                0,
+                42.4259,
+                54.3497
+            ],
+            "fujifilm_eterna_400": [
+                0,
+                54.7835,
+                78.5717
+            ],
+            "fujifilm_eterna_500": [
+                0,
+                33.8394,
+                50.9709
+            ],
+            "fujifilm_eterna_vivid_160": [
+                0,
+                69.2975,
+                87.3805
+            ],
+            "fujifilm_eterna_vivid_250d": [
+                0,
+                54.0815,
+                72.5456
+            ],
+            "fujifilm_eterna_vivid_500": [
+                0,
+                30.231,
+                50.33
+            ],
+            "fujifilm_f64d": [
+                0,
+                49.5348,
+                54.243
+            ],
+            "fujifilm_pro_160c": [
+                0,
+                37.9929,
+                35.1461
+            ],
+            "fujifilm_pro_160ns": [
+                0,
+                27.9974,
+                42.6757
+            ],
+            "fujifilm_pro_160s": [
+                0,
+                37.9766,
+                38.3298
+            ],
+            "fujifilm_pro_800z": [
+                0,
+                35.9277,
+                32.6107
+            ],
+            "fujifilm_provia_400f": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_provia_400x": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_reala_100": [
+                0,
+                41.2334,
+                60.3951
+            ],
+            "fujifilm_reala_500d": [
+                0,
+                27.4525,
+                35.4999
+            ],
+            "fujifilm_reala_ace": [
+                0,
+                41.5594,
+                53.7742
+            ],
+            "fujifilm_sensia_100": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_sensia_200": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_sensia_400": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_superia_1600": [
+                0,
+                43.4087,
+                41.613
+            ],
+            "fujifilm_superia_200": [
+                0,
+                40.3768,
+                64.6736
+            ],
+            "fujifilm_true_definition_400": [
+                0,
+                41.2046,
+                61.9769
+            ],
+            "fujifilm_velvia_100f": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_velvia_50": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "kodak_aerochrome_1443": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "kodak_aerocolor_2460": [
+                0,
+                81.9795,
+                91.8971
+            ],
+            "kodak_exr_100t": [
+                0,
+                65.4981,
+                52.957
+            ],
+            "kodak_kodachrome_200": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "kodak_kodachrome_25": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "kodak_kodacolor_100": [
+                0,
+                46.6775,
+                51.5822
+            ],
+            "kodak_portra_400nc": [
+                0,
+                54.7525,
+                49.8804
+            ],
+            "kodak_portra_400vc": [
+                0,
+                50.6841,
+                47.7263
+            ],
+            "konica_professional_160": [
+                0,
+                37.725,
+                40.6525
+            ],
+            "lomography_color_100": [
+                0,
+                55.1221,
+                55.9622
+            ],
+            "lomography_lomochrome_metropolis": [
+                0,
+                48.793,
+                42.6921
+            ],
+            "lomography_lomochrome_turquoise": [
+                0,
+                48.508,
+                41.944
             ]
         }
     },
@@ -566,6 +1486,236 @@
                 0.0,
                 79.64309332392662,
                 98.11947774357051
+            ],
+            "agfa_agfachrome_100": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "agfa_agfachrome_200": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "agfa_agfachrome_50": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "agfa_portrait_xps_160": [
+                0,
+                52.6403,
+                45.4182
+            ],
+            "cinestill_400d": [
+                0,
+                37.7935,
+                36.5196
+            ],
+            "cinestill_800t": [
+                0,
+                29.1895,
+                30.9545
+            ],
+            "fotufilm_infrared_color": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_64t_type_ii": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_astia_100f": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_eterna_250": [
+                0,
+                56.6498,
+                71.8818
+            ],
+            "fujifilm_eterna_250d": [
+                0,
+                43.3667,
+                51.3973
+            ],
+            "fujifilm_eterna_400": [
+                0,
+                55.6483,
+                75.6138
+            ],
+            "fujifilm_eterna_500": [
+                0,
+                34.8149,
+                47.9982
+            ],
+            "fujifilm_eterna_vivid_160": [
+                0,
+                70.1658,
+                84.4178
+            ],
+            "fujifilm_eterna_vivid_250d": [
+                0,
+                54.9645,
+                69.5905
+            ],
+            "fujifilm_eterna_vivid_500": [
+                0,
+                31.2083,
+                47.3641
+            ],
+            "fujifilm_f64d": [
+                0,
+                50.5427,
+                51.2645
+            ],
+            "fujifilm_pro_160c": [
+                0,
+                39.2153,
+                32.2088
+            ],
+            "fujifilm_pro_160ns": [
+                0,
+                29.0462,
+                39.6979
+            ],
+            "fujifilm_pro_160s": [
+                0,
+                39.1688,
+                35.392
+            ],
+            "fujifilm_pro_800z": [
+                0,
+                37.0776,
+                29.6707
+            ],
+            "fujifilm_provia_400f": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_provia_400x": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_reala_100": [
+                0,
+                42.2367,
+                57.439
+            ],
+            "fujifilm_reala_500d": [
+                0,
+                28.4619,
+                32.5471
+            ],
+            "fujifilm_reala_ace": [
+                0,
+                42.6118,
+                50.8163
+            ],
+            "fujifilm_sensia_100": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_sensia_200": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_sensia_400": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_superia_1600": [
+                0,
+                44.5381,
+                38.6606
+            ],
+            "fujifilm_superia_200": [
+                0,
+                41.4222,
+                61.8606
+            ],
+            "fujifilm_true_definition_400": [
+                0,
+                42.1063,
+                59.0141
+            ],
+            "fujifilm_velvia_100f": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_velvia_50": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "kodak_aerochrome_1443": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "kodak_aerocolor_2460": [
+                0,
+                82.8825,
+                88.9092
+            ],
+            "kodak_exr_100t": [
+                0,
+                66.4753,
+                49.9929
+            ],
+            "kodak_kodachrome_200": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "kodak_kodachrome_25": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "kodak_kodacolor_100": [
+                0,
+                47.7536,
+                48.6217
+            ],
+            "kodak_portra_400nc": [
+                0,
+                55.7999,
+                46.9367
+            ],
+            "kodak_portra_400vc": [
+                0,
+                51.7483,
+                44.7885
+            ],
+            "konica_professional_160": [
+                0,
+                38.8712,
+                37.6724
+            ],
+            "lomography_color_100": [
+                0,
+                56.0494,
+                52.9673
+            ],
+            "lomography_lomochrome_metropolis": [
+                0,
+                49.8141,
+                39.854
+            ],
+            "lomography_lomochrome_turquoise": [
+                0,
+                49.5011,
+                39.0923
             ]
         }
     },
@@ -680,6 +1830,236 @@
                 0.0,
                 94.3863254258598,
                 115.91640660609802
+            ],
+            "agfa_agfachrome_100": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "agfa_agfachrome_200": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "agfa_agfachrome_50": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "agfa_portrait_xps_160": [
+                0,
+                67.7048,
+                71.7008
+            ],
+            "cinestill_400d": [
+                0,
+                51.3987,
+                55.4331
+            ],
+            "cinestill_800t": [
+                0,
+                41.0096,
+                51.0234
+            ],
+            "fotufilm_infrared_color": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_64t_type_ii": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_astia_100f": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_eterna_250": [
+                0,
+                73.472,
+                95.6392
+            ],
+            "fujifilm_eterna_250d": [
+                0,
+                60.8058,
+                76.8356
+            ],
+            "fujifilm_eterna_400": [
+                0,
+                72.6075,
+                99.1693
+            ],
+            "fujifilm_eterna_500": [
+                0,
+                48.2042,
+                69.1312
+            ],
+            "fujifilm_eterna_vivid_160": [
+                0,
+                87.1077,
+                108.392
+            ],
+            "fujifilm_eterna_vivid_250d": [
+                0,
+                72.6514,
+                94.3051
+            ],
+            "fujifilm_eterna_vivid_500": [
+                0,
+                44.6098,
+                68.412
+            ],
+            "fujifilm_f64d": [
+                0,
+                63.2218,
+                74.4
+            ],
+            "fujifilm_pro_160c": [
+                0,
+                52.9735,
+                60.8425
+            ],
+            "fujifilm_pro_160ns": [
+                0,
+                41.2209,
+                62.4463
+            ],
+            "fujifilm_pro_160s": [
+                0,
+                52.0488,
+                62.2158
+            ],
+            "fujifilm_pro_800z": [
+                0,
+                50.7473,
+                54.7086
+            ],
+            "fujifilm_provia_400f": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_provia_400x": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_reala_100": [
+                0,
+                54.8469,
+                78.5882
+            ],
+            "fujifilm_reala_500d": [
+                0,
+                41.4692,
+                54.4379
+            ],
+            "fujifilm_reala_ace": [
+                0,
+                56.6233,
+                75.4717
+            ],
+            "fujifilm_sensia_100": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_sensia_200": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_sensia_400": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_superia_1600": [
+                0,
+                57.1012,
+                63.5767
+            ],
+            "fujifilm_superia_200": [
+                0,
+                54.5298,
+                82.8302
+            ],
+            "fujifilm_true_definition_400": [
+                0,
+                58.7257,
+                81.4973
+            ],
+            "fujifilm_velvia_100f": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_velvia_50": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "kodak_aerochrome_1443": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "kodak_aerocolor_2460": [
+                0,
+                96.1469,
+                109.6132
+            ],
+            "kodak_exr_100t": [
+                0,
+                82.193,
+                75.3237
+            ],
+            "kodak_kodachrome_200": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "kodak_kodachrome_25": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "kodak_kodacolor_100": [
+                0,
+                60.42,
+                72.1961
+            ],
+            "kodak_portra_400nc": [
+                0,
+                72.0128,
+                73.3849
+            ],
+            "kodak_portra_400vc": [
+                0,
+                67.9517,
+                71.1495
+            ],
+            "konica_professional_160": [
+                0,
+                50.7552,
+                62.4831
+            ],
+            "lomography_color_100": [
+                0,
+                69.5987,
+                72.7908
+            ],
+            "lomography_lomochrome_metropolis": [
+                0,
+                63.2114,
+                59.3072
+            ],
+            "lomography_lomochrome_turquoise": [
+                0,
+                62.8953,
+                58.6082
             ]
         }
     },
@@ -794,6 +2174,236 @@
                 0.0,
                 88.53182652531359,
                 119.85122312401134
+            ],
+            "agfa_agfachrome_100": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "agfa_agfachrome_200": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "agfa_agfachrome_50": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "agfa_portrait_xps_160": [
+                0,
+                58.3548,
+                59.867
+            ],
+            "cinestill_400d": [
+                0,
+                46.3858,
+                57.5686
+            ],
+            "cinestill_800t": [
+                0,
+                42.2938,
+                52.0591
+            ],
+            "fotufilm_infrared_color": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_64t_type_ii": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_astia_100f": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_eterna_250": [
+                0,
+                58.3271,
+                76.9265
+            ],
+            "fujifilm_eterna_250d": [
+                0,
+                46.6156,
+                58.032
+            ],
+            "fujifilm_eterna_400": [
+                0,
+                56.0953,
+                81.5058
+            ],
+            "fujifilm_eterna_500": [
+                0,
+                47.2432,
+                68.3094
+            ],
+            "fujifilm_eterna_vivid_160": [
+                0,
+                71.0871,
+                89.6254
+            ],
+            "fujifilm_eterna_vivid_250d": [
+                0,
+                59.1944,
+                77.2818
+            ],
+            "fujifilm_eterna_vivid_500": [
+                0,
+                43.7478,
+                67.6747
+            ],
+            "fujifilm_f64d": [
+                0,
+                63.1443,
+                69.9827
+            ],
+            "fujifilm_pro_160c": [
+                0,
+                49.317,
+                44.1376
+            ],
+            "fujifilm_pro_160ns": [
+                0,
+                41.0398,
+                57.7381
+            ],
+            "fujifilm_pro_160s": [
+                0,
+                49.9767,
+                48.5191
+            ],
+            "fujifilm_pro_800z": [
+                0,
+                48.0197,
+                45.1765
+            ],
+            "fujifilm_provia_400f": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_provia_400x": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_reala_100": [
+                0,
+                51.2012,
+                77.6081
+            ],
+            "fujifilm_reala_500d": [
+                0,
+                40.9875,
+                51.2854
+            ],
+            "fujifilm_reala_ace": [
+                0,
+                53.2835,
+                66.2019
+            ],
+            "fujifilm_sensia_100": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_sensia_200": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_sensia_400": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_superia_1600": [
+                0,
+                57.0022,
+                53.9968
+            ],
+            "fujifilm_superia_200": [
+                0,
+                50.5843,
+                81.7574
+            ],
+            "fujifilm_true_definition_400": [
+                0,
+                51.0175,
+                76.91
+            ],
+            "fujifilm_velvia_100f": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_velvia_50": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "kodak_aerochrome_1443": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "kodak_aerocolor_2460": [
+                0,
+                93.1232,
+                109.0036
+            ],
+            "kodak_exr_100t": [
+                0,
+                66.189,
+                54.4912
+            ],
+            "kodak_kodachrome_200": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "kodak_kodachrome_25": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "kodak_kodacolor_100": [
+                0,
+                59.1306,
+                66.9987
+            ],
+            "kodak_portra_400nc": [
+                0,
+                59.3846,
+                55.8849
+            ],
+            "kodak_portra_400vc": [
+                0,
+                55.9105,
+                53.9615
+            ],
+            "konica_professional_160": [
+                0,
+                47.4188,
+                52.5345
+            ],
+            "lomography_color_100": [
+                0,
+                63.8111,
+                73.7604
+            ],
+            "lomography_lomochrome_metropolis": [
+                0,
+                58.0215,
+                58.7549
+            ],
+            "lomography_lomochrome_turquoise": [
+                0,
+                57.8129,
+                58.1132
             ]
         }
     },
@@ -908,6 +2518,236 @@
                 0.0,
                 98.24830204729528,
                 132.56845411717634
+            ],
+            "agfa_agfachrome_100": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "agfa_agfachrome_200": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "agfa_agfachrome_50": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "agfa_portrait_xps_160": [
+                0,
+                68.3334,
+                72.3016
+            ],
+            "cinestill_400d": [
+                0,
+                55.402,
+                69.8761
+            ],
+            "cinestill_800t": [
+                0,
+                51.5814,
+                64.2449
+            ],
+            "fotufilm_infrared_color": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_64t_type_ii": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_astia_100f": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_eterna_250": [
+                0,
+                63.3509,
+                85.5122
+            ],
+            "fujifilm_eterna_250d": [
+                0,
+                52.9772,
+                67.8304
+            ],
+            "fujifilm_eterna_400": [
+                0,
+                61.3848,
+                90.2543
+            ],
+            "fujifilm_eterna_500": [
+                0,
+                56.3678,
+                80.4604
+            ],
+            "fujifilm_eterna_vivid_160": [
+                0,
+                76.2161,
+                98.1582
+            ],
+            "fujifilm_eterna_vivid_250d": [
+                0,
+                65.8429,
+                87.5269
+            ],
+            "fujifilm_eterna_vivid_500": [
+                0,
+                52.8098,
+                79.815
+            ],
+            "fujifilm_f64d": [
+                0,
+                72.9244,
+                81.6636
+            ],
+            "fujifilm_pro_160c": [
+                0,
+                59.0642,
+                55.7625
+            ],
+            "fujifilm_pro_160ns": [
+                0,
+                50.7318,
+                69.599
+            ],
+            "fujifilm_pro_160s": [
+                0,
+                59.8689,
+                60.2762
+            ],
+            "fujifilm_pro_800z": [
+                0,
+                57.2598,
+                57.8828
+            ],
+            "fujifilm_provia_400f": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_provia_400x": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_reala_100": [
+                0,
+                61.6645,
+                90.1414
+            ],
+            "fujifilm_reala_500d": [
+                0,
+                50.0225,
+                63.0635
+            ],
+            "fujifilm_reala_ace": [
+                0,
+                63.2279,
+                78.5853
+            ],
+            "fujifilm_sensia_100": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_sensia_200": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_sensia_400": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_superia_1600": [
+                0,
+                66.5829,
+                66.5312
+            ],
+            "fujifilm_superia_200": [
+                0,
+                60.8582,
+                94.625
+            ],
+            "fujifilm_true_definition_400": [
+                0,
+                60.276,
+                89.9345
+            ],
+            "fujifilm_velvia_100f": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_velvia_50": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "kodak_aerochrome_1443": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "kodak_aerocolor_2460": [
+                0,
+                103.6172,
+                121.8222
+            ],
+            "kodak_exr_100t": [
+                0,
+                72.0751,
+                63.1891
+            ],
+            "kodak_kodachrome_200": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "kodak_kodachrome_25": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "kodak_kodacolor_100": [
+                0,
+                68.7021,
+                78.6306
+            ],
+            "kodak_portra_400nc": [
+                0,
+                66.8506,
+                67.0496
+            ],
+            "kodak_portra_400vc": [
+                0,
+                63.2873,
+                65.1822
+            ],
+            "konica_professional_160": [
+                0,
+                57.6563,
+                64.5464
+            ],
+            "lomography_color_100": [
+                0,
+                73.3096,
+                86.2606
+            ],
+            "lomography_lomochrome_metropolis": [
+                0,
+                67.219,
+                71.0604
+            ],
+            "lomography_lomochrome_turquoise": [
+                0,
+                66.9954,
+                70.3731
             ]
         }
     },
@@ -1022,6 +2862,1956 @@
                 0.0,
                 1.3603519458822788,
                 1.4648221433543327
+            ],
+            "agfa_agfachrome_100": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "agfa_agfachrome_200": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "agfa_agfachrome_50": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "agfa_portrait_xps_160": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "cinestill_400d": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "cinestill_800t": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fotufilm_infrared_color": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_64t_type_ii": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_astia_100f": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_eterna_250": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_eterna_250d": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_eterna_400": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_eterna_500": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_eterna_vivid_160": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_eterna_vivid_250d": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_eterna_vivid_500": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_f64d": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_pro_160c": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_pro_160ns": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_pro_160s": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_pro_800z": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_provia_400f": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_provia_400x": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_reala_100": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_reala_500d": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_reala_ace": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_sensia_100": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_sensia_200": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_sensia_400": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_superia_1600": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_superia_200": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_true_definition_400": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_velvia_100f": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_velvia_50": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "kodak_aerochrome_1443": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "kodak_aerocolor_2460": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "kodak_exr_100t": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "kodak_kodachrome_200": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "kodak_kodachrome_25": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "kodak_kodacolor_100": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "kodak_portra_400nc": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "kodak_portra_400vc": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "konica_professional_160": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "lomography_color_100": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "lomography_lomochrome_metropolis": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "lomography_lomochrome_turquoise": [
+                0.0,
+                50.0,
+                50.0
+            ]
+        }
+    },
+    "agfa_print_cp30": {
+        "TH-KG3": {
+            "agfa_agfachrome_100": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "agfa_agfachrome_200": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "agfa_agfachrome_50": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "agfa_portrait_xps_160": [
+                0,
+                62.9625,
+                70.828
+            ],
+            "cinestill_400d": [
+                0,
+                47.4788,
+                58.8766
+            ],
+            "cinestill_800t": [
+                0,
+                43.9464,
+                50.6572
+            ],
+            "fotufilm_infrared_color": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_64t_type_ii": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_astia_100f": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_c200": [
+                0,
+                86.3803,
+                109.8266
+            ],
+            "fujifilm_eterna_250": [
+                0,
+                74.1358,
+                89.1552
+            ],
+            "fujifilm_eterna_250d": [
+                0,
+                61.4837,
+                70.1738
+            ],
+            "fujifilm_eterna_400": [
+                0,
+                70.0387,
+                93.4678
+            ],
+            "fujifilm_eterna_500": [
+                0,
+                52.3195,
+                70.076
+            ],
+            "fujifilm_eterna_vivid_160": [
+                0,
+                86.1621,
+                102.2668
+            ],
+            "fujifilm_eterna_vivid_250d": [
+                0,
+                74.3861,
+                89.1308
+            ],
+            "fujifilm_eterna_vivid_500": [
+                0,
+                49.1693,
+                69.4131
+            ],
+            "fujifilm_f64d": [
+                0,
+                67.2281,
+                72.3833
+            ],
+            "fujifilm_pro_160c": [
+                0,
+                58.4015,
+                55.4457
+            ],
+            "fujifilm_pro_160ns": [
+                0,
+                45.3718,
+                60.1842
+            ],
+            "fujifilm_pro_160s": [
+                0,
+                57.6993,
+                57.7666
+            ],
+            "fujifilm_pro_400h": [
+                0,
+                51.6142,
+                50.19
+            ],
+            "fujifilm_pro_800z": [
+                0,
+                57.4455,
+                54.3173
+            ],
+            "fujifilm_provia_100f": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_provia_400f": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_provia_400x": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_reala_100": [
+                0,
+                54.0451,
+                81.0025
+            ],
+            "fujifilm_reala_500d": [
+                0,
+                46.0727,
+                53.5083
+            ],
+            "fujifilm_reala_ace": [
+                0,
+                60.7994,
+                73.9591
+            ],
+            "fujifilm_sensia_100": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_sensia_200": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_sensia_400": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_superia_1600": [
+                0,
+                65.4818,
+                62.0741
+            ],
+            "fujifilm_superia_200": [
+                0,
+                54.5041,
+                85.9488
+            ],
+            "fujifilm_true_definition_400": [
+                0,
+                58.037,
+                84.5029
+            ],
+            "fujifilm_velvia_100": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_velvia_100f": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_velvia_50": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_xtra_400": [
+                0,
+                87.7143,
+                111.1071
+            ],
+            "kodak_aerochrome_1443": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "kodak_aerocolor_2460": [
+                0,
+                95.7286,
+                111.1633
+            ],
+            "kodak_doublex": [
+                0,
+                87.7984,
+                120.4482
+            ],
+            "kodak_ektachrome_100": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "kodak_ektar_100": [
+                0,
+                90.9744,
+                82.4177
+            ],
+            "kodak_exr_100t": [
+                0,
+                78.3215,
+                67.931
+            ],
+            "kodak_gold_200": [
+                0,
+                78.7974,
+                77.5911
+            ],
+            "kodak_kodachrome_200": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "kodak_kodachrome_25": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "kodak_kodachrome_64": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "kodak_kodacolor_100": [
+                0,
+                68.2254,
+                71.1167
+            ],
+            "kodak_portra_160": [
+                0,
+                80.9061,
+                77.6735
+            ],
+            "kodak_portra_400": [
+                0,
+                73.8718,
+                75.8124
+            ],
+            "kodak_portra_400nc": [
+                0,
+                72.6424,
+                69.4634
+            ],
+            "kodak_portra_400vc": [
+                0,
+                69.7692,
+                67.5077
+            ],
+            "kodak_portra_800": [
+                0,
+                86.0176,
+                87.1166
+            ],
+            "kodak_portra_800_push1": [
+                0,
+                86.3382,
+                89.1513
+            ],
+            "kodak_portra_800_push2": [
+                0,
+                86.5887,
+                90.7036
+            ],
+            "kodak_trix": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "kodak_ultramax_400": [
+                0,
+                80.2543,
+                81.4353
+            ],
+            "kodak_verita_200d": [
+                0,
+                83.0127,
+                87.8511
+            ],
+            "kodak_vision3_200t": [
+                0,
+                46.7041,
+                54.1998
+            ],
+            "kodak_vision3_250d": [
+                0,
+                51.7977,
+                54.1044
+            ],
+            "kodak_vision3_500t": [
+                0,
+                46.0955,
+                55.7487
+            ],
+            "kodak_vision3_50d": [
+                0,
+                52.6807,
+                58.291
+            ],
+            "konica_professional_160": [
+                0,
+                48.8511,
+                59.4948
+            ],
+            "lomography_color_100": [
+                0,
+                63.1946,
+                75.9519
+            ],
+            "lomography_lomochrome_metropolis": [
+                0,
+                58.5169,
+                60.6537
+            ],
+            "lomography_lomochrome_turquoise": [
+                0,
+                58.2072,
+                59.8496
+            ]
+        }
+    },
+    "fujifilm_eterna_cp_3513di": {
+        "TH-KG3": {
+            "agfa_agfachrome_100": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "agfa_agfachrome_200": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "agfa_agfachrome_50": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "agfa_portrait_xps_160": [
+                0,
+                60.5982,
+                60.2945
+            ],
+            "cinestill_400d": [
+                0,
+                48.0018,
+                54.2418
+            ],
+            "cinestill_800t": [
+                0,
+                41.5621,
+                50.9963
+            ],
+            "fotufilm_infrared_color": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_64t_type_ii": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_astia_100f": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_c200": [
+                0,
+                78.5635,
+                98.8543
+            ],
+            "fujifilm_eterna_250": [
+                0,
+                56.9115,
+                78.3053
+            ],
+            "fujifilm_eterna_250d": [
+                0,
+                46.5196,
+                60.9633
+            ],
+            "fujifilm_eterna_400": [
+                0,
+                55.7919,
+                82.7971
+            ],
+            "fujifilm_eterna_500": [
+                0,
+                46.9915,
+                67.3045
+            ],
+            "fujifilm_eterna_vivid_160": [
+                0,
+                70.4224,
+                90.9071
+            ],
+            "fujifilm_eterna_vivid_250d": [
+                0,
+                58.5373,
+                79.295
+            ],
+            "fujifilm_eterna_vivid_500": [
+                0,
+                43.4048,
+                66.6838
+            ],
+            "fujifilm_f64d": [
+                0,
+                63.0814,
+                70.9937
+            ],
+            "fujifilm_pro_160c": [
+                0,
+                48.2049,
+                48.9436
+            ],
+            "fujifilm_pro_160ns": [
+                0,
+                39.9789,
+                58.4461
+            ],
+            "fujifilm_pro_160s": [
+                0,
+                48.842,
+                52.6171
+            ],
+            "fujifilm_pro_400h": [
+                0,
+                41.9849,
+                40.3982
+            ],
+            "fujifilm_pro_800z": [
+                0,
+                46.4278,
+                45.809
+            ],
+            "fujifilm_provia_100f": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_provia_400f": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_provia_400x": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_reala_100": [
+                0,
+                50.8352,
+                73.0221
+            ],
+            "fujifilm_reala_500d": [
+                0,
+                40.696,
+                52.0249
+            ],
+            "fujifilm_reala_ace": [
+                0,
+                52.6136,
+                67.7381
+            ],
+            "fujifilm_sensia_100": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_sensia_200": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_sensia_400": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_superia_1600": [
+                0,
+                54.6866,
+                55.2348
+            ],
+            "fujifilm_superia_200": [
+                0,
+                50.0285,
+                76.4788
+            ],
+            "fujifilm_true_definition_400": [
+                0,
+                52.4677,
+                75.9577
+            ],
+            "fujifilm_velvia_100": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_velvia_100f": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_velvia_50": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_xtra_400": [
+                0,
+                81.3593,
+                102.3155
+            ],
+            "kodak_aerochrome_1443": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "kodak_aerocolor_2460": [
+                0,
+                92.2066,
+                105.2941
+            ],
+            "kodak_doublex": [
+                0,
+                90.5718,
+                116.068
+            ],
+            "kodak_ektachrome_100": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "kodak_ektar_100": [
+                0,
+                72.785,
+                65.0081
+            ],
+            "kodak_exr_100t": [
+                0,
+                65.6646,
+                55.7543
+            ],
+            "kodak_gold_200": [
+                0,
+                61.3036,
+                63.818
+            ],
+            "kodak_kodachrome_200": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "kodak_kodachrome_25": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "kodak_kodachrome_64": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "kodak_kodacolor_100": [
+                0,
+                56.2453,
+                64.1139
+            ],
+            "kodak_portra_160": [
+                0,
+                61.2582,
+                59.9842
+            ],
+            "kodak_portra_400": [
+                0,
+                54.6581,
+                60.6242
+            ],
+            "kodak_portra_400nc": [
+                0,
+                58.3757,
+                56.2049
+            ],
+            "kodak_portra_400vc": [
+                0,
+                54.5131,
+                54.1754
+            ],
+            "kodak_portra_800": [
+                0,
+                67.3023,
+                73.6247
+            ],
+            "kodak_portra_800_push1": [
+                0,
+                67.4735,
+                75.5046
+            ],
+            "kodak_portra_800_push2": [
+                0,
+                67.6208,
+                76.8525
+            ],
+            "kodak_trix": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "kodak_ultramax_400": [
+                0,
+                62.1678,
+                68.7172
+            ],
+            "kodak_verita_200d": [
+                0,
+                64.0142,
+                73.5383
+            ],
+            "kodak_vision3_200t": [
+                0,
+                43.6562,
+                53.7131
+            ],
+            "kodak_vision3_250d": [
+                0,
+                49.5712,
+                54.0388
+            ],
+            "kodak_vision3_500t": [
+                0,
+                43.3515,
+                56.0733
+            ],
+            "kodak_vision3_50d": [
+                0,
+                49.1515,
+                57.4043
+            ],
+            "konica_professional_160": [
+                0,
+                48.6084,
+                55.4801
+            ],
+            "lomography_color_100": [
+                0,
+                66.2105,
+                70.771
+            ],
+            "lomography_lomochrome_metropolis": [
+                0,
+                59.6709,
+                56.541
+            ],
+            "lomography_lomochrome_turquoise": [
+                0,
+                59.539,
+                56.1397
+            ]
+        }
+    },
+    "fujifilm_eterna_cp_3514di": {
+        "TH-KG3": {
+            "agfa_agfachrome_100": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "agfa_agfachrome_200": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "agfa_agfachrome_50": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "agfa_portrait_xps_160": [
+                0,
+                61.0449,
+                60.9174
+            ],
+            "cinestill_400d": [
+                0,
+                48.9793,
+                55.9467
+            ],
+            "cinestill_800t": [
+                0,
+                42.3491,
+                52.5177
+            ],
+            "fotufilm_infrared_color": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_64t_type_ii": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_astia_100f": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_c200": [
+                0,
+                78.2388,
+                98.9248
+            ],
+            "fujifilm_eterna_250": [
+                0,
+                56.4673,
+                78.1726
+            ],
+            "fujifilm_eterna_250d": [
+                0,
+                46.2823,
+                60.9895
+            ],
+            "fujifilm_eterna_400": [
+                0,
+                55.6508,
+                82.5258
+            ],
+            "fujifilm_eterna_500": [
+                0,
+                47.6732,
+                68.6171
+            ],
+            "fujifilm_eterna_vivid_160": [
+                0,
+                70.0561,
+                90.8381
+            ],
+            "fujifilm_eterna_vivid_250d": [
+                0,
+                58.0704,
+                79.1367
+            ],
+            "fujifilm_eterna_vivid_500": [
+                0,
+                44.0431,
+                67.9499
+            ],
+            "fujifilm_f64d": [
+                0,
+                63.7786,
+                72.3352
+            ],
+            "fujifilm_pro_160c": [
+                0,
+                48.0754,
+                48.7119
+            ],
+            "fujifilm_pro_160ns": [
+                0,
+                40.448,
+                59.2957
+            ],
+            "fujifilm_pro_160s": [
+                0,
+                49.0238,
+                52.8883
+            ],
+            "fujifilm_pro_400h": [
+                0,
+                41.7331,
+                40.3996
+            ],
+            "fujifilm_pro_800z": [
+                0,
+                46.4178,
+                46.2017
+            ],
+            "fujifilm_provia_100f": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_provia_400f": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_provia_400x": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_reala_100": [
+                0,
+                51.0049,
+                74.0957
+            ],
+            "fujifilm_reala_500d": [
+                0,
+                41.5188,
+                53.4847
+            ],
+            "fujifilm_reala_ace": [
+                0,
+                52.852,
+                68.2638
+            ],
+            "fujifilm_sensia_100": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_sensia_200": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_sensia_400": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_superia_1600": [
+                0,
+                54.9777,
+                56.07
+            ],
+            "fujifilm_superia_200": [
+                0,
+                50.6864,
+                78.4112
+            ],
+            "fujifilm_true_definition_400": [
+                0,
+                52.5507,
+                76.3978
+            ],
+            "fujifilm_velvia_100": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_velvia_100f": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_velvia_50": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_xtra_400": [
+                0,
+                81.5074,
+                102.5874
+            ],
+            "kodak_aerochrome_1443": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "kodak_aerocolor_2460": [
+                0,
+                92.2772,
+                105.9156
+            ],
+            "kodak_doublex": [
+                0,
+                91.6128,
+                117.5701
+            ],
+            "kodak_ektachrome_100": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "kodak_ektar_100": [
+                0,
+                71.4025,
+                64.1577
+            ],
+            "kodak_exr_100t": [
+                0,
+                65.2029,
+                55.699
+            ],
+            "kodak_gold_200": [
+                0,
+                60.2283,
+                63.5759
+            ],
+            "kodak_kodachrome_200": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "kodak_kodachrome_25": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "kodak_kodachrome_64": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "kodak_kodacolor_100": [
+                0,
+                55.8548,
+                64.8736
+            ],
+            "kodak_portra_160": [
+                0,
+                60.0313,
+                59.4135
+            ],
+            "kodak_portra_400": [
+                0,
+                53.3984,
+                60.4884
+            ],
+            "kodak_portra_400nc": [
+                0,
+                57.9963,
+                55.8535
+            ],
+            "kodak_portra_400vc": [
+                0,
+                54.1199,
+                53.8138
+            ],
+            "kodak_portra_800": [
+                0,
+                66.2231,
+                72.9451
+            ],
+            "kodak_portra_800_push1": [
+                0,
+                66.4543,
+                74.9592
+            ],
+            "kodak_portra_800_push2": [
+                0,
+                66.6923,
+                76.4881
+            ],
+            "kodak_trix": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "kodak_ultramax_400": [
+                0,
+                61.1519,
+                68.1393
+            ],
+            "kodak_verita_200d": [
+                0,
+                63.0641,
+                73.2518
+            ],
+            "kodak_vision3_200t": [
+                0,
+                44.406,
+                55.0934
+            ],
+            "kodak_vision3_250d": [
+                0,
+                50.4296,
+                55.4237
+            ],
+            "kodak_vision3_500t": [
+                0,
+                44.1957,
+                57.6476
+            ],
+            "kodak_vision3_50d": [
+                0,
+                49.8507,
+                58.5858
+            ],
+            "konica_professional_160": [
+                0,
+                49.9183,
+                56.509
+            ],
+            "lomography_color_100": [
+                0,
+                67.3699,
+                72.3725
+            ],
+            "lomography_lomochrome_metropolis": [
+                0,
+                61.5143,
+                59.6538
+            ],
+            "lomography_lomochrome_turquoise": [
+                0,
+                61.2154,
+                58.9006
+            ]
+        }
+    },
+    "fujifilm_eterna_cp_3521xd": {
+        "TH-KG3": {
+            "agfa_agfachrome_100": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "agfa_agfachrome_200": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "agfa_agfachrome_50": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "agfa_portrait_xps_160": [
+                0,
+                60.8266,
+                60.486
+            ],
+            "cinestill_400d": [
+                0,
+                48.7204,
+                55.4978
+            ],
+            "cinestill_800t": [
+                0,
+                42.1023,
+                52.0298
+            ],
+            "fotufilm_infrared_color": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_64t_type_ii": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_astia_100f": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_c200": [
+                0,
+                77.9835,
+                98.4839
+            ],
+            "fujifilm_eterna_250": [
+                0,
+                56.2193,
+                77.7451
+            ],
+            "fujifilm_eterna_250d": [
+                0,
+                46.0391,
+                60.5609
+            ],
+            "fujifilm_eterna_400": [
+                0,
+                55.395,
+                82.2039
+            ],
+            "fujifilm_eterna_500": [
+                0,
+                47.4193,
+                68.1463
+            ],
+            "fujifilm_eterna_vivid_160": [
+                0,
+                69.8053,
+                90.4195
+            ],
+            "fujifilm_eterna_vivid_250d": [
+                0,
+                57.8198,
+                78.721
+            ],
+            "fujifilm_eterna_vivid_500": [
+                0,
+                43.7902,
+                67.4781
+            ],
+            "fujifilm_f64d": [
+                0,
+                63.5317,
+                71.8064
+            ],
+            "fujifilm_pro_160c": [
+                0,
+                47.8542,
+                48.2259
+            ],
+            "fujifilm_pro_160ns": [
+                0,
+                40.2108,
+                58.7683
+            ],
+            "fujifilm_pro_160s": [
+                0,
+                48.807,
+                52.3556
+            ],
+            "fujifilm_pro_400h": [
+                0,
+                41.4955,
+                39.9921
+            ],
+            "fujifilm_pro_800z": [
+                0,
+                46.1816,
+                45.7488
+            ],
+            "fujifilm_provia_100f": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_provia_400f": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_provia_400x": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_reala_100": [
+                0,
+                50.7452,
+                73.506
+            ],
+            "fujifilm_reala_500d": [
+                0,
+                41.2704,
+                53.001
+            ],
+            "fujifilm_reala_ace": [
+                0,
+                52.6164,
+                67.7493
+            ],
+            "fujifilm_sensia_100": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_sensia_200": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_sensia_400": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_superia_1600": [
+                0,
+                54.7466,
+                55.5332
+            ],
+            "fujifilm_superia_200": [
+                0,
+                50.4265,
+                77.8458
+            ],
+            "fujifilm_true_definition_400": [
+                0,
+                52.2981,
+                76.0032
+            ],
+            "fujifilm_velvia_100": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_velvia_100f": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_velvia_50": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_xtra_400": [
+                0,
+                81.2479,
+                102.1928
+            ],
+            "kodak_aerochrome_1443": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "kodak_aerocolor_2460": [
+                0,
+                92.0131,
+                105.4176
+            ],
+            "kodak_doublex": [
+                0,
+                91.3703,
+                117.2167
+            ],
+            "kodak_ektachrome_100": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "kodak_ektar_100": [
+                0,
+                71.1619,
+                63.6878
+            ],
+            "kodak_exr_100t": [
+                0,
+                64.9662,
+                55.2262
+            ],
+            "kodak_gold_200": [
+                0,
+                59.9912,
+                63.0019
+            ],
+            "kodak_kodachrome_200": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "kodak_kodachrome_25": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "kodak_kodachrome_64": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "kodak_kodacolor_100": [
+                0,
+                55.6009,
+                64.2481
+            ],
+            "kodak_portra_160": [
+                0,
+                59.7786,
+                58.9819
+            ],
+            "kodak_portra_400": [
+                0,
+                53.1522,
+                59.9635
+            ],
+            "kodak_portra_400nc": [
+                0,
+                57.7417,
+                55.5314
+            ],
+            "kodak_portra_400vc": [
+                0,
+                53.8638,
+                53.4932
+            ],
+            "kodak_portra_800": [
+                0,
+                65.9783,
+                72.4932
+            ],
+            "kodak_portra_800_push1": [
+                0,
+                66.2056,
+                74.5108
+            ],
+            "kodak_portra_800_push2": [
+                0,
+                66.437,
+                76.041
+            ],
+            "kodak_trix": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "kodak_ultramax_400": [
+                0,
+                60.9349,
+                67.7227
+            ],
+            "kodak_verita_200d": [
+                0,
+                62.8065,
+                72.8362
+            ],
+            "kodak_vision3_200t": [
+                0,
+                44.1622,
+                54.6377
+            ],
+            "kodak_vision3_250d": [
+                0,
+                50.1919,
+                54.9524
+            ],
+            "kodak_vision3_500t": [
+                0,
+                43.9558,
+                57.1281
+            ],
+            "kodak_vision3_50d": [
+                0,
+                49.6079,
+                58.118
+            ],
+            "konica_professional_160": [
+                0,
+                49.6884,
+                56.0681
+            ],
+            "lomography_color_100": [
+                0,
+                67.1101,
+                71.9734
+            ],
+            "lomography_lomochrome_metropolis": [
+                0,
+                61.2661,
+                59.0775
+            ],
+            "lomography_lomochrome_turquoise": [
+                0,
+                60.9664,
+                58.3909
+            ]
+        }
+    },
+    "fujifilm_eterna_cp_3523xd": {
+        "TH-KG3": {
+            "agfa_agfachrome_100": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "agfa_agfachrome_200": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "agfa_agfachrome_50": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "agfa_portrait_xps_160": [
+                0,
+                61.0758,
+                60.5272
+            ],
+            "cinestill_400d": [
+                0,
+                48.958,
+                55.5299
+            ],
+            "cinestill_800t": [
+                0,
+                42.3439,
+                52.1176
+            ],
+            "fotufilm_infrared_color": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_64t_type_ii": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_astia_100f": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_c200": [
+                0,
+                78.2498,
+                98.533
+            ],
+            "fujifilm_eterna_250": [
+                0,
+                56.4603,
+                77.7798
+            ],
+            "fujifilm_eterna_250d": [
+                0,
+                46.2823,
+                60.5972
+            ],
+            "fujifilm_eterna_400": [
+                0,
+                55.6438,
+                82.1354
+            ],
+            "fujifilm_eterna_500": [
+                0,
+                47.6786,
+                68.2203
+            ],
+            "fujifilm_eterna_vivid_160": [
+                0,
+                70.0485,
+                90.4453
+            ],
+            "fujifilm_eterna_vivid_250d": [
+                0,
+                58.0648,
+                78.7441
+            ],
+            "fujifilm_eterna_vivid_500": [
+                0,
+                44.0438,
+                67.5518
+            ],
+            "fujifilm_f64d": [
+                0,
+                63.7874,
+                71.9374
+            ],
+            "fujifilm_pro_160c": [
+                0,
+                48.106,
+                48.3229
+            ],
+            "fujifilm_pro_160ns": [
+                0,
+                40.4519,
+                58.8975
+            ],
+            "fujifilm_pro_160s": [
+                0,
+                49.0412,
+                52.4954
+            ],
+            "fujifilm_pro_400h": [
+                0,
+                41.7467,
+                40.0058
+            ],
+            "fujifilm_pro_800z": [
+                0,
+                46.4437,
+                45.8113
+            ],
+            "fujifilm_provia_100f": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_provia_400f": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_provia_400x": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_reala_100": [
+                0,
+                51.0199,
+                73.6948
+            ],
+            "fujifilm_reala_500d": [
+                0,
+                41.5511,
+                53.095
+            ],
+            "fujifilm_reala_ace": [
+                0,
+                52.8675,
+                67.8714
+            ],
+            "fujifilm_sensia_100": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_sensia_200": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_sensia_400": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_superia_1600": [
+                0,
+                55.0185,
+                55.638
+            ],
+            "fujifilm_superia_200": [
+                0,
+                50.8068,
+                78.0763
+            ],
+            "fujifilm_true_definition_400": [
+                0,
+                52.5437,
+                76.0032
+            ],
+            "fujifilm_velvia_100": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_velvia_100f": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_velvia_50": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "fujifilm_xtra_400": [
+                0,
+                81.5149,
+                102.1965
+            ],
+            "kodak_aerochrome_1443": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "kodak_aerocolor_2460": [
+                0,
+                92.2728,
+                105.5162
+            ],
+            "kodak_doublex": [
+                0,
+                91.5905,
+                117.1705
+            ],
+            "kodak_ektachrome_100": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "kodak_ektar_100": [
+                0,
+                71.4223,
+                63.7666
+            ],
+            "kodak_exr_100t": [
+                0,
+                65.2057,
+                55.3054
+            ],
+            "kodak_gold_200": [
+                0,
+                60.213,
+                63.1641
+            ],
+            "kodak_kodachrome_200": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "kodak_kodachrome_25": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "kodak_kodachrome_64": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "kodak_kodacolor_100": [
+                0,
+                55.8371,
+                64.4543
+            ],
+            "kodak_portra_160": [
+                0,
+                60.0334,
+                59.044
+            ],
+            "kodak_portra_400": [
+                0,
+                53.3978,
+                60.0909
+            ],
+            "kodak_portra_400nc": [
+                0,
+                58.0084,
+                55.4631
+            ],
+            "kodak_portra_400vc": [
+                0,
+                54.1369,
+                53.4245
+            ],
+            "kodak_portra_800": [
+                0,
+                66.2288,
+                72.5532
+            ],
+            "kodak_portra_800_push1": [
+                0,
+                66.4778,
+                74.5723
+            ],
+            "kodak_portra_800_push2": [
+                0,
+                66.7368,
+                76.1054
+            ],
+            "kodak_trix": [
+                0.0,
+                50.0,
+                50.0
+            ],
+            "kodak_ultramax_400": [
+                0,
+                61.1586,
+                67.7467
+            ],
+            "kodak_verita_200d": [
+                0,
+                63.0535,
+                72.8917
+            ],
+            "kodak_vision3_200t": [
+                0,
+                44.404,
+                54.6981
+            ],
+            "kodak_vision3_250d": [
+                0,
+                50.4395,
+                55.0315
+            ],
+            "kodak_vision3_500t": [
+                0,
+                44.1878,
+                57.2276
+            ],
+            "kodak_vision3_50d": [
+                0,
+                49.8534,
+                58.1914
+            ],
+            "konica_professional_160": [
+                0,
+                49.9449,
+                56.1197
+            ],
+            "lomography_color_100": [
+                0,
+                67.375,
+                71.9773
+            ],
+            "lomography_lomochrome_metropolis": [
+                0,
+                61.6792,
+                59.3303
+            ],
+            "lomography_lomochrome_turquoise": [
+                0,
+                61.3488,
+                58.5726
             ]
         }
     }

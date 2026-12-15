@@ -99,7 +99,7 @@ public struct Simulation {
         } else {
             let spectra = try cache.spectra ?? Tables.loadSpectraLUT()
             cache.spectra = spectra
-            lut = filmingTCLUT(film: film, parameters: parameters, tables: tables, spectra: spectra)
+            lut = try filmingTCLUT(film: film, parameters: parameters, tables: tables, spectra: spectra)
             size = spectra.shape[0]
             filmingLUT = gpu.upload(rgb: lut.flatMap { [Float($0.x), Float($0.y), Float($0.z)] }, width: size, height: size)
             cache.filmingLUTs[lutKey] = (lut, filmingLUT)
@@ -111,7 +111,7 @@ public struct Simulation {
             filmCurves, logExposure: film.data.logExposure,
             couplers: parameters.filmRender.dirCouplers.matrix, positive: film.info.type == .positive)
 
-        let white = tables.chromaticity(of: tables.illuminants[film.info.referenceIlluminant]!)
+        let white = tables.chromaticity(of: try tables.illuminant(film.info.referenceIlluminant))
         func toFilmXYZ(_ space: Tables.ColourSpace) -> simd_double3x3 {
             vonKries(from: space.whitepoint, to: white, transform: tables.chromaticAdaptation["CAT16"]!)
                 * simd_double3x3(rows: space.rgbToXYZ)
@@ -129,7 +129,7 @@ public struct Simulation {
 
         // Printing constants (PrintingStage._film_cmy_to_print_log_raw).
         let sensitivity = print.data.sensitivity
-        let lamp = tables.illuminants[parameters.enlarger.illuminant]!
+        let lamp = try tables.illuminant(parameters.enlarger.illuminant)
         let light = enlargerLight(lamp, filters: parameters.enlarger.printFilters, dichroics: tables.dichroicFilters)
         // Bands where a profile's density data is missing transmit nothing (density_to_light).
         func validBands(_ profile: Profile) -> [Int] {
@@ -193,7 +193,7 @@ public struct Simulation {
         guard let outputSpace = tables.colourSpaces[parameters.io.outputColorSpace] else {
             throw UnknownColourSpace(name: parameters.io.outputColorSpace)
         }
-        let scanLight = tables.illuminants[scanned.info.viewingIlluminant]!
+        let scanLight = try tables.illuminant(scanned.info.viewingIlluminant)
         let normalization = zip(scanLight, tables.cmfs).reduce(0) { $0 + $1.0 * $1.1.y }
         let scanBands = validBands(scanned)
         scanDyeBands = scanBands.map { SIMD4(SIMD3<Float>(scanned.data.channelDensity[$0]), Float(scanned.data.baseDensity[$0])) }
