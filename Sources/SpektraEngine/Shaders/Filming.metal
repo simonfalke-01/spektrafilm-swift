@@ -65,7 +65,6 @@ kernel void hanatos2025_raw(texture2d<float, access::read> input [[texture(0)]],
                             constant uint &transfer [[buffer(1)]],
                             constant float &gamma [[buffer(2)]],
                             constant float &exposure [[buffer(3)]],
-                            constant uint &linear_basis [[buffer(4)]],
                             uint2 gid [[thread_position_in_grid]]) {
     float3 rgb = input.read(gid).rgb;
     if (transfer != 0) {
@@ -73,10 +72,6 @@ kernel void hanatos2025_raw(texture2d<float, access::read> input [[texture(0)]],
                      decode_channel(rgb.b, transfer, gamma));
     }
     float3 xyz = rgb_to_xyz * rgb;
-    if (linear_basis) {
-        output.write(float4(xyz * exposure, 1.0f), gid);
-        return;
-    }
     float b = xyz.x + xyz.y + xyz.z;
     float2 xy = xyz.xy / fmax(b, 1e-10f);
     // _tri2quad

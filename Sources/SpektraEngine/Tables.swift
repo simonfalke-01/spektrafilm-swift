@@ -53,9 +53,19 @@ public struct Tables: Decodable, Sendable {
         return try JSONDecoder().decode([String: [String: [String: SIMD3<Double>]]].self, from: Data(contentsOf: url))
     }
 
-    /// hanatos2025 irradiance spectra indexed by triangular chromaticity coordinates (192 × 192 × 81).
-    public static func loadSpectraLUT() throws -> NPYArray {
-        try NPYArray(contentsOf: resources.appending(component: "irradiance_xy_tc.npy"))
+    static let reflectanceMethods = ["arctic2026beta04", "jakob2019", "otsu2018", "mallett2019", "gauss-lasers"]
+
+    public static func loadSpectraLUT(method: String = "hanatos2025") throws -> NPYArray {
+        let file: String
+        if method == "hanatos2025" {
+            file = "irradiance_xy_tc.npy"
+        } else {
+            guard reflectanceMethods.contains(method) else {
+                throw PipelineError.invalid("Unknown spectral method: \(method)")
+            }
+            file = method.replacingOccurrences(of: "-", with: "_") + "_reflectance_xy_tc.npy"
+        }
+        return try NPYArray(contentsOf: resources.appending(component: file))
     }
 }
 

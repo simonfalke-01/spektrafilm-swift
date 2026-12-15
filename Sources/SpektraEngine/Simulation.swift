@@ -24,7 +24,6 @@ public struct Simulation {
     let filmingLUT: any MTLTexture
     /// Input RGB (linear) → XYZ adapted to the film's reference white with CAT16.
     let inputToXYZ: simd_double3x3
-    let mallett: simd_double3x3?
     /// The film's density curves shifted so each channel starts at 0 (FilmingStage.develop).
     let filmCurves: [SIMD3<Double>]
     /// The curves before DIR couplers act, such that development with couplers reproduces
@@ -88,8 +87,9 @@ public struct Simulation {
         self.inputColourSpace = inputColourSpace
         self.intermediateFormat = intermediateFormat
 
+        let method = parameters.settings.rgbToRawMethod
         let lutKey = SimulationCache.FilmingLUTKey(
-            film: film.info.stock, adaptationWindow: parameters.settings.applyHanatos2025AdaptationWindow,
+            film: film.info.stock, method: method, adaptationWindow: parameters.settings.applyHanatos2025AdaptationWindow,
             inputGamutCompress: parameters.io.inputGamutCompress, uv: parameters.camera.filterUv,
             ir: parameters.camera.filterIr, surface: parameters.settings.applyHanatos2025AdaptationSurface,
             blur: parameters.settings.spectralGaussianBlur)
@@ -97,8 +97,11 @@ public struct Simulation {
         if let cached = cache.filmingLUTs[lutKey] {
             (lut, size, filmingLUT) = (cached.values, cached.texture.width, cached.texture)
         } else {
-            let spectra = try cache.spectra ?? Tables.loadSpectraLUT()
-            cache.spectra = spectra
+            if cache.spectralMethod != method {
+                cache.spectra = try Tables.loadSpectraLUT(method: method)
+                cache.spectralMethod = method
+            }
+            let spectra = cache.spectra!
             lut = try filmingTCLUT(film: film, parameters: parameters, tables: tables, spectra: spectra)
             size = spectra.shape[0]
             filmingLUT = gpu.upload(rgb: lut.flatMap { [Float($0.x), Float($0.y), Float($0.z)] }, width: size, height: size)
@@ -111,21 +114,13 @@ public struct Simulation {
             filmCurves, logExposure: film.data.logExposure,
             couplers: parameters.filmRender.dirCouplers.matrix, positive: film.info.type == .positive)
 
-        let white = tables.chromaticity(of: try tables.illuminant(film.info.referenceIlluminant))
+        let scene = method == "hanatos2025" ? film.info.referenceIlluminant : "D65"
+        let white = tables.chromaticity(of: try tables.illuminant(scene))
         func toFilmXYZ(_ space: Tables.ColourSpace) -> simd_double3x3 {
             vonKries(from: space.whitepoint, to: white, transform: tables.chromaticAdaptation["CAT16"]!)
                 * simd_double3x3(rows: space.rgbToXYZ)
         }
         inputToXYZ = toFilmXYZ(inputColourSpace)
-        let basis = parameters.settings.rgbToRawMethod == "mallett2019"
-            ? try mallettMatrix(film: film, camera: parameters.camera, tables: tables) : nil
-        let srgb = tables.colourSpaces["sRGB"]!
-        func toRaw(_ space: Tables.ColourSpace) -> simd_double3x3? {
-            guard let basis else { return nil }
-            let cat = vonKries(from: space.whitepoint, to: srgb.whitepoint, transform: tables.chromaticAdaptation["CAT02"]!)
-            return basis * simd_double3x3(rows: srgb.xyzToRGB) * cat * simd_double3x3(rows: space.rgbToXYZ)
-        }
-        mallett = toRaw(inputColourSpace)
 
         // Printing constants (PrintingStage._film_cmy_to_print_log_raw).
         let sensitivity = print.data.sensitivity
@@ -159,8 +154,7 @@ public struct Simulation {
         let gamma = parameters.filmRender.densityCurveGamma
         let exposureAxis = film.data.logExposure.map { $0 / gamma }
         func densitySpectrum(grey: Double) -> [Double] {
-            let raw = toRaw(srgb).map { $0 * SIMD3(repeating: grey) }
-                ?? hanatos2025Raw(SIMD3(repeating: grey), toXYZ: srgbToFilmXYZ, lut: lut, size: size)
+            let raw = hanatos2025Raw(SIMD3(repeating: grey), toXYZ: srgbToFilmXYZ, lut: lut, size: size)
             var cmy = SIMD3<Double>.zero
             for channel in 0..<3 {
                 cmy[channel] = interp(log10(raw[channel] + 1e-10), exposureAxis,
@@ -278,8 +272,7 @@ public struct Simulation {
     public func encodeExpose(_ rgb: any MTLTexture, on encoder: Encoder) -> any MTLTexture {
         // `light` holds the current result; each step that can works on it in place.
         var light = intermediate(width: rgb.width, height: rgb.height)
-        var matrix = simd_float3x3(mallett ?? inputToXYZ)
-        var linearBasis: UInt32 = mallett == nil ? 0 : 1
+        var matrix = simd_float3x3(inputToXYZ)
         var transfer = parameters.io.inputCctfDecoding ? inputColourSpace.transferIndex : 0
         var gamma = Float(inputColourSpace.gamma ?? 1)
         var exposure = Float(pow(2, parameters.camera.exposureCompensationEv))
@@ -288,7 +281,6 @@ public struct Simulation {
             $0.setBytes(&transfer, length: 4, index: 1)
             $0.setBytes(&gamma, length: 4, index: 2)
             $0.setBytes(&exposure, length: 4, index: 3)
-            $0.setBytes(&linearBasis, length: 4, index: 4)
         }
         let halation = parameters.filmRender.halation
         let pixelSizeUm = pixelSizeUm(of: rgb)
@@ -735,6 +727,7 @@ extension GPU {
 public final class SimulationCache {
     struct FilmingLUTKey: Hashable {
         let film: String
+        let method: String
         let adaptationWindow: Bool
         let inputGamutCompress: Parameters.InputGamutCompressSpec
         let uv, ir: [Double]
@@ -747,6 +740,7 @@ public final class SimulationCache {
         let spec: Parameters.OutputGamutCompressSpec
     }
 
+    var spectralMethod: String?
     var spectra: NPYArray?
     var filmingLUTs: [FilmingLUTKey: (values: [SIMD3<Double>], texture: any MTLTexture)] = [:]
     var outputCompressions: [OutputCompressionKey: (model: OutputGamutCompression, maxChroma: any MTLBuffer)] = [:]

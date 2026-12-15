@@ -79,8 +79,10 @@ extension Parameters {
 
     func validate(_ tables: Tables) throws {
         let methods = ["center_weighted","average","median","partial","matrix","multi_zone","highlight_weighted"]
-        guard methods.contains(camera.autoExposureMethod), ["hanatos2025","mallett2019"].contains(settings.rgbToRawMethod),
+        guard methods.contains(camera.autoExposureMethod), (["hanatos2025"] + Tables.reflectanceMethods).contains(settings.rgbToRawMethod),
               tables.illuminants[enlarger.illuminant] != nil,
+              ["locus", "inscribed_hull"].contains(io.inputGamutCompress.boundary),
+              io.inputGamutCompress.hullDetail > 0,
               ["xy","oklch"].contains(io.inputGamutCompress.algorithm),
               ["cam16ucs","off","oklch","oklrab","jzazbz","aces_rgc"].contains(io.outputGamutCompress.algorithm)
         else { throw PipelineError.invalid("Unknown metering, illuminant, spectral or gamut method") }

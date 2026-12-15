@@ -12,11 +12,22 @@ enum InputGamutCompression {
     static func remap(_ lut: [SIMD3<Double>], size: Int, white: SIMD2<Double>,
                       spec: Parameters.InputGamutCompressSpec, locus: [SIMD2<Double>]) -> [SIMD3<Double>] {
         guard spec.active else { return lut }
+        let hull = spec.boundary == "inscribed_hull" && spec.algorithm == "xy"
+            ? inscribedHull(white: white, locus: locus, detail: spec.hullDetail) : nil
         let last = Double(size - 1)
         return (0..<(size * size)).map { cell in
             let xy = quadToTri(SIMD2(Double(cell / size) / last, Double(cell % size) / last))
-            let mapped = spec.algorithm == "oklch" ? perceptual(xy, knee: spec.knee)
-                : compress(xy, white: white, knee: spec.knee, locus: locus)
+            let mapped: SIMD2<Double>
+            if let hull {
+                // Uniform angular sampling identifies the intersected edge directly.
+                let d = xy - white
+                let angle = atan2(d.y, d.x) / (2 * .pi)
+                let i = Int((angle - floor(angle)) * Double(hull.count - 1)) % (hull.count - 1)
+                mapped = compress(xy, white: white, knee: spec.knee, locus: [hull[i], hull[i + 1]])
+            } else {
+                mapped = spec.algorithm == "oklch" ? perceptual(xy, knee: spec.knee)
+                    : compress(xy, white: white, knee: spec.knee, locus: locus)
+            }
             let tc = triToQuad(mapped) * last
             // Clamped neighbours: tc is within [0, 1] after triToQuad, so only the far edge needs it.
             let (i0, j0) = (min(Int(tc.x.rounded(.down)), size - 1), min(Int(tc.y.rounded(.down)), size - 1))
@@ -25,6 +36,27 @@ enum InputGamutCompression {
             return lut[i0 * size + j0] * ((1 - fi) * (1 - fj)) + lut[i0 * size + j1] * ((1 - fi) * fj)
                 + lut[i1 * size + j0] * (fi * (1 - fj)) + lut[i1 * size + j1] * (fi * fj)
         }
+    }
+
+    /// Low-pass the periodic locus radius with a Gaussian in Fourier space, then
+    /// shrink uniformly until the entire boundary fits inside the spectral locus.
+    static func inscribedHull(white: SIMD2<Double>, locus: [SIMD2<Double>], detail: Double) -> [SIMD2<Double>] {
+        let count = 1024
+        let unit = 2 * Double.pi / Double(count)
+        let directions = (0..<count).map { SIMD2(cos(unit * Double($0)), sin(unit * Double($0))) }
+        let radius = directions.map { boundaryDistance(from: white, along: $0, polygon: locus) }
+        var smooth = [Double](repeating: radius.reduce(0, +) / Double(count), count: count)
+        for k in 1...(count / 2) {
+            let weight = exp(-0.5 * pow(Double(k) / detail, 2))
+            if weight < 1e-16 { break }
+            var coefficient = SIMD2<Double>.zero
+            for i in radius.indices { coefficient += directions[i * k % count] * radius[i] }
+            coefficient *= weight * (k == count / 2 ? 1 : 2) / Double(count)
+            for i in radius.indices { smooth[i] += simd_dot(coefficient, directions[i * k % count]) }
+        }
+        let scale = radius.indices.map { radius[$0] / max(smooth[$0], 1e-12) }.min()!
+        let hull = radius.indices.map { white + directions[$0] * (smooth[$0] * scale) }
+        return hull + [hull[0]]
     }
 
     /// `compress_xy_radial`: moves `xy` along the ray from `white`, its normalised distance to the

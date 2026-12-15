@@ -98,17 +98,33 @@ public struct Parameters: Codable, Sendable, Equatable {
     public struct InputGamutCompressSpec: Codable, Sendable, Hashable {
         public var active = true
         public var algorithm = "xy"
+        public var boundary = "inscribed_hull"
+        public var hullDetail = 5.0
+
+        private enum CodingKeys: String, CodingKey { case active, algorithm, boundary, hullDetail, knee }
+
+        public init() {}
+
+        public init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            active = try c.decode(Bool.self, forKey: .active)
+            algorithm = try c.decode(String.self, forKey: .algorithm)
+            knee = try c.decode([Double].self, forKey: .knee)
+            // Older saved edits used the unsmoothed locus.
+            boundary = try c.decodeIfPresent(String.self, forKey: .boundary) ?? "locus"
+            hullDetail = try c.decodeIfPresent(Double.self, forKey: .hullDetail) ?? 5
+        }
         /// Reinhard knee (threshold, limit, power).
-        public var knee = [0.0, 1.0, 6.0]
+        public var knee = [0.815, 1.0, 1.2]
     }
 
     /// Spektrafilm's `OutputGamutCompressSpec`.
     public struct OutputGamutCompressSpec: Codable, Sendable, Hashable {
-        public var algorithm = "cam16ucs"
+        public var algorithm = "oklch"
         /// Reinhard knee on chroma / C_max (threshold, limit, power).
-        public var knee = [0.0, 1.0, 6.0]
+        public var knee = [0.95, 1.0, 1.6]
         /// One-sided Reinhard knee on lightness / the white's lightness, or `nil` for none.
-        public var lightnessCompression: [Double]? = [0.7, 1.0, 2.2]
+        public var lightnessCompression: [Double]? = [0.95, 1.0, 1.6]
     }
 }
 

@@ -21,16 +21,9 @@ private func blurDifference(_ name: String, exponential: Bool = false) throws ->
 }
 
 // Inputs are uniform random pixels in [0, 1], so absolute errors are relative to the signal range.
-@Test(.tags(.parity), arguments: ["blur_fir", "blur_iir", "blur_mixed", "blur_tiny"])
+@Test(.tags(.parity), arguments: ["blur_fir", "blur_iir", "blur_mixed", "blur_tiny", "blur_equal", "blur_wide"])
 func gaussianBlurMatchesPython(name: String) throws {
     expectParity(try blurDifference(name).maxAbsolute, below: 1e-6, "max abs", case: name)
-}
-
-/// One σ ≥ 3 for every channel is Apple's blur, against an exact Gaussian (Python's recursive filter
-/// is up to 0.2 off it at the borders): at σ 3 and at σ 100, wider than the image.
-@Test(.tags(.parity), arguments: ["blur_equal", "blur_wide"])
-func equalSigmasBlurAsAnExactGaussian(name: String) throws {
-    expectParity(try blurDifference(name).maxAbsolute, below: 2e-3, "max abs", case: name)
 }
 
 @Test(.tags(.parity)) func exponentialBlurMatchesPython() throws {
