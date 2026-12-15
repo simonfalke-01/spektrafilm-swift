@@ -78,6 +78,10 @@ extension Parameters {
     }
 
     func validate(_ tables: Tables) throws {
+        let dir = filmRender.dirCouplers
+        guard [dir.langmuirDonorKRgb, dir.langmuirReceiverKRgb].allSatisfy({
+            $0.count == 3 && $0.allSatisfy { $0 > 0 }
+        }) else { throw PipelineError.invalid("Langmuir constants must be three positive values") }
         let methods = ["center_weighted","average","median","partial","matrix","multi_zone","highlight_weighted"]
         guard methods.contains(camera.autoExposureMethod), (["hanatos2025"] + Tables.reflectanceMethods).contains(settings.rgbToRawMethod),
               tables.illuminants[enlarger.illuminant] != nil,
@@ -139,15 +143,7 @@ public final class FilmPipeline {
         else { throw PipelineError.invalid("Invalid tap order, route or image dimensions") }
         if first == end { elapsedMS = 0; return source }
         var image = source
-        var ev = 0.0
         if first == 0 {
-            guard let space = tables.colourSpaces[p.io.inputColorSpace] else {
-                throw PipelineError.invalid("Unknown input colour space")
-            }
-            if p.camera.autoExposure {
-                ev = meteredEV ?? autoExposureEV(of: source, colourSpace: space, cctfDecoding: p.io.inputCctfDecoding,
-                                    method: p.camera.autoExposureMethod)
-            }
             image = try source.prepared(p.io)
             // The crop changes extent, not the physical pitch at which the film was sampled.
             p.camera.filmFormatMm *= Double(max(image.width,image.height)) /
@@ -159,11 +155,12 @@ public final class FilmPipeline {
                                   cache: cache, intermediateFormat: format)
         }
         let sim = last!
+        let ev = first == 0 && p.camera.autoExposure ? (meteredEV ?? sim.rawAutoExposureEV(of: source)) : 0
         let input = gpu.upload(rgb: image.pixels, width: image.width, height: image.height)
         func stage(_ i: Int, _ texture: any MTLTexture, _ encoder: Encoder) -> any MTLTexture {
             switch taps[i] {
-            case "rgb_in": return sim.encodePreprocess(texture, autoExposureEV: ev, on: encoder)
-            case "rgb_pre": return sim.encodeExpose(texture, on: encoder)
+            case "rgb_in": return texture
+            case "rgb_pre": return sim.encodeExpose(texture, autoExposureEV: ev, on: encoder)
             case "log_e_film": return sim.encodeDevelop(texture, on: encoder)
             case "cmy_film" where !p.io.scanFilm: return sim.encodePrintExpose(texture, on: encoder)
             case "log_e_print": return sim.encodePrintDevelop(texture, on: encoder)

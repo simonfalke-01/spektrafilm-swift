@@ -360,7 +360,7 @@ def primitives() -> dict[str, np.ndarray]:
     for name, (shape, sigma) in blur_cases.items():
         x = rng.uniform(0, 1, (*shape, 3)).astype(np.float32).astype(np.float64)
         arrays.update({f"{name}_x": x, f"{name}_sigma": np.array(sigma), f"{name}_out": reference_blur(x, sigma)})
-    # The smallest sigma Apple's blur takes, on blur_iir's pixels: no new draw, so later arrays keep theirs.
+    # The smallest recursive sigma, on blur_iir's pixels: no new draw, so later arrays keep theirs.
     x = arrays["blur_iir_x"]
     arrays.update(blur_equal_x=x, blur_equal_sigma=np.array((3.0, 3.0, 3.0)),
                   blur_equal_out=reference_blur(x, (3.0, 3.0, 3.0)))

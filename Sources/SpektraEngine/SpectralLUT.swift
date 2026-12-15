@@ -127,7 +127,15 @@ func cubicLookup(_ lut: [SIMD3<Double>], size: Int, at coordinate: SIMD2<Double>
 }
 
 func filteredSensitivity(_ film: Profile, camera: Parameters.Camera, tables: Tables) throws -> [SIMD3<Double>] {
-    let sensitivity = film.data.sensitivity
+    var sensitivity = film.data.sensitivity
+    if camera.colorFilter != "none" {
+        let data = try Data(contentsOf: resources.appending(component: "camera_filters.json"))
+        let filters = try JSONDecoder().decode([String: [Double]].self, from: data)
+        guard let t = filters[camera.colorFilter], t.count == sensitivity.count else {
+            throw PipelineError.invalid("Unknown camera filter: \(camera.colorFilter)")
+        }
+        sensitivity = zip(sensitivity, t).map { $0 * $1 }
+    }
     guard camera.filterUv[0] > 0 || camera.filterIr[0] > 0 else { return sensitivity }
     let light = try tables.illuminant(film.info.referenceIlluminant)
     func edge(_ wavelength: Double, _ filter: [Double], _ sign: Double) -> Double {
@@ -146,7 +154,7 @@ func filteredSensitivity(_ film: Profile, camera: Parameters.Camera, tables: Tab
 
 // The Gaussian with reflective boundaries is symmetric. Convolving the three
 // sensitivities before integration avoids convolving 36,864 individual spectra.
-private func blurSensitivity(_ values: [SIMD3<Double>], sigma: Double) -> [SIMD3<Double>] {
+func blurSensitivity(_ values: [SIMD3<Double>], sigma: Double) -> [SIMD3<Double>] {
     guard sigma > 0 else { return values }
     let radius = Int(4 * sigma + 0.5)
     let weights = (-radius...radius).map { exp(-0.5 * pow(Double($0) / sigma, 2)) }

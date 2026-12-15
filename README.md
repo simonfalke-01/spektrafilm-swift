@@ -40,16 +40,19 @@ Reuse a renderer on a single serial executor. Tap names for --inject and --colle
 
 ## Verification and limits
 
-With the target Python revision installed, run from the package root.
+This branch ports selected runtime changes from Spektrafilm experimental `28bf883`. The Python runtime schema still defaults to `hanatos2025`. Set `settings.rgb_to_raw_method` to `arctic2026beta04`, `jakob2019`, `otsu2018`, `mallett2019` or `gauss-lasers` for reflectance recovery. The five Hoya filters are available through `camera.color_filter`. FilmPipeline meters the full-frame film response before cropping. A supplied `meteredEV` overrides that measurement. The `rgb_pre` tap now precedes raw exposure scaling.
+
+Run these checks from the package root with the experimental Python checkout installed. The checked-in probes cover reflectance, film and paper bases, negative and reversal couplers, and Double-X development at eight minutes. The generator also writes the Gaussian blur fixtures under `golden/primitives`.
 
 ```sh
-python tools/golden.py --out golden
-swift test -c release -Xswiftc -enable-testing
-SPEKTRA_GOLDEN_REQUIRED=1 swift test -c release -Xswiftc -enable-testing --filter 'chainMatchesPython|qaOracleDeltaE'
-python tools/check_port.py
+python tools/experimental.py
+swift test -c release
+SPEKTRA_GOLDEN_REQUIRED=1 swift test -c release --filter 'gaussianBlurMatchesPython|MatchesExperimental|spectralMeterAndCache|everyBundledProfileRenders'
 ```
 
-tools/export_tables.py rewrites the neutral print filters as Spektrafilm's main has them. Run tools/black_and_white.py and then `python3 tools/negs_stocks.py` after it to add back the black-and-white and Negs stocks' entries. The Python tools generate fixtures and static colour tables. The optional black-and-white fixtures require the separate dev branch. The tests compare deterministic output within numerical tolerances. Metal floating-point arithmetic, spatial filters and random draws differ from Python. Grain uses the GPU's seeded Poisson sampling and glare uses a seeded lognormal field. The bundled profile set and seven RGB spaces define the available data. Density tables support 2–65 samples per axis. Images must fit one Metal texture and available memory. This package targets photo processing, excluding Python GUI, research notebooks and profile-fitting software.
+The original full-frame golden suites use earlier Python revisions and skip cases without local fixtures. These probes establish stage-level accuracy only. Experimental grain, film conversion, the full chemistry model and the newer color spaces are outside this verification. The Negs infrared reversal stocks retain their previous coupler strengths because the generic positive preset folds their characteristic curves at mid-grey.
+
+To recompute neutral print filters, set `SPEKTRA_CALIBRATE` to a candidate JSON file, run `swift test -c release --filter calibratePrintFilters`, then run `python tools/apply_calibration.py "$SPEKTRA_CALIBRATE"` and `python tools/negs_stocks.py`. Run the bundled-profile test again after updating resources. The legacy table exporter overwrites the calibrated database.
 
 ## Attribution
 

@@ -21,6 +21,7 @@ public struct Simulation {
     let inputColourSpace: Tables.ColourSpace
     /// The film's tc LUT (192 × 192, texel (j, i) = entry (i, j)), built once per film and
     /// parameter set.
+    let meteringLUT: [SIMD3<Double>]
     let filmingLUT: any MTLTexture
     /// Input RGB (linear) → XYZ adapted to the film's reference white with CAT16.
     let inputToXYZ: simd_double3x3
@@ -28,6 +29,7 @@ public struct Simulation {
     let filmCurves: [SIMD3<Double>]
     /// The curves before DIR couplers act, such that development with couplers reproduces
     /// `filmCurves` on a uniform grey (`compute_density_curves_before_dir_couplers`).
+    let inhibition: Inhibition
     let filmCurvesBeforeCouplers: [SIMD3<Double>]
     /// Per spectral band, film dye densities (xyz) and base density (w); bands where the film
     /// data is missing transmit nothing and are left out.
@@ -77,8 +79,10 @@ public struct Simulation {
         guard let inputColourSpace = tables.colourSpaces[parameters.io.inputColorSpace] else {
             throw UnknownColourSpace(name: parameters.io.inputColorSpace)
         }
-        let film = film.developed(minutes: parameters.filmRender.developmentTime)
+        let untunedFilm = film.developed(minutes: parameters.filmRender.developmentTime)
+        let film = untunedFilm.tuningBase(parameters.filmRender.base, wavelengths: tables.wavelengths)
         let print = print.developed(minutes: parameters.printRender.developmentTime)
+            .tuningBase(parameters.printRender.base, wavelengths: tables.wavelengths)
         self.parameters = parameters
         self.film = film
         self.print = print
@@ -89,7 +93,7 @@ public struct Simulation {
 
         let method = parameters.settings.rgbToRawMethod
         let lutKey = SimulationCache.FilmingLUTKey(
-            film: film.info.stock, method: method, adaptationWindow: parameters.settings.applyHanatos2025AdaptationWindow,
+            film: film.info.stock, method: method, filter: parameters.camera.colorFilter, adaptationWindow: parameters.settings.applyHanatos2025AdaptationWindow,
             inputGamutCompress: parameters.io.inputGamutCompress, uv: parameters.camera.filterUv,
             ir: parameters.camera.filterIr, surface: parameters.settings.applyHanatos2025AdaptationSurface,
             blur: parameters.settings.spectralGaussianBlur)
@@ -108,11 +112,13 @@ public struct Simulation {
             cache.filmingLUTs[lutKey] = (lut, filmingLUT)
         }
 
+        meteringLUT = lut
         let minimum = film.data.densityCurves.reduce(SIMD3(repeating: Double.infinity)) { pointwiseMin($0, $1) }
         filmCurves = film.data.densityCurves.map { $0 - minimum }
+        inhibition = Inhibition(curves: filmCurves, settings: parameters.filmRender.dirCouplers,
+                                positive: film.info.type == .positive)
         filmCurvesBeforeCouplers = curvesBeforeCouplers(
-            filmCurves, logExposure: film.data.logExposure,
-            couplers: parameters.filmRender.dirCouplers.matrix, positive: film.info.type == .positive)
+            filmCurves, logExposure: film.data.logExposure, inhibition: inhibition)
 
         let scene = method == "hanatos2025" ? film.info.referenceIlluminant : "D65"
         let white = tables.chromaticity(of: try tables.illuminant(scene))
@@ -153,8 +159,10 @@ public struct Simulation {
         let srgbToFilmXYZ = toFilmXYZ(tables.colourSpaces["sRGB"]!)
         let gamma = parameters.filmRender.densityCurveGamma
         let exposureAxis = film.data.logExposure.map { $0 / gamma }
+        let greyRaw = hanatos2025Raw(SIMD3(repeating: 0.184), toXYZ: srgbToFilmXYZ, lut: lut, size: size)
+        let greyScale = parameters.camera.autoExposure && greyRaw.sum() > 0 ? 3 / greyRaw.sum() : 1
         func densitySpectrum(grey: Double) -> [Double] {
-            let raw = hanatos2025Raw(SIMD3(repeating: grey), toXYZ: srgbToFilmXYZ, lut: lut, size: size)
+            let raw = greyRaw * (greyScale * grey / 0.184)
             var cmy = SIMD3<Double>.zero
             for channel in 0..<3 {
                 cmy[channel] = interp(log10(raw[channel] + 1e-10), exposureAxis,
@@ -218,7 +226,7 @@ public struct Simulation {
 
         if enlarger.preflashExposure > 0 {
             let preflashLight = enlargerLight(lamp, filters: enlarger.preflashFilters, dichroics: tables.dichroicFilters)
-            preflashRaw = paperRaw(film.data.baseDensity, light: preflashLight) * enlarger.preflashExposure
+            preflashRaw = paperRaw(untunedFilm.data.baseDensity, light: preflashLight) * enlarger.preflashExposure
         } else {
             preflashRaw = .zero
         }
@@ -269,13 +277,13 @@ public struct Simulation {
     /// filter, lens blur, scatter and halation, as log10.
     ///
     /// Slide exposure is adjusted when scanner level correction is enabled.
-    public func encodeExpose(_ rgb: any MTLTexture, on encoder: Encoder) -> any MTLTexture {
+    public func encodeExpose(_ rgb: any MTLTexture, autoExposureEV: Double = 0, on encoder: Encoder) -> any MTLTexture {
         // `light` holds the current result; each step that can works on it in place.
         var light = intermediate(width: rgb.width, height: rgb.height)
         var matrix = simd_float3x3(inputToXYZ)
         var transfer = parameters.io.inputCctfDecoding ? inputColourSpace.transferIndex : 0
         var gamma = Float(inputColourSpace.gamma ?? 1)
-        var exposure = Float(pow(2, parameters.camera.exposureCompensationEv))
+        var exposure = Float(pow(2, parameters.camera.exposureCompensationEv + autoExposureEV))
         gpu.encode("hanatos2025_raw", on: encoder, textures: [rgb, light, filmingLUT], grid: light.size) {
             $0.setBytes(&matrix, length: MemoryLayout<simd_float3x3>.size, index: 0)
             $0.setBytes(&transfer, length: 4, index: 1)
@@ -329,18 +337,18 @@ public struct Simulation {
         let couplers = parameters.filmRender.dirCouplers
         guard couplers.active else { return density }
 
-        // Exposure correction Σ_k silver_k · M[k, m]: silver is the density for negatives and
-        // d_max − density for positives (inhibitors act at silver development).
-        // Rows of Mᵀ are M's columns (simd subscripts are columns).
-        let matrix = couplers.matrix
-        let rows = [matrix[0], matrix[1], matrix[2]]
         let correction = intermediate(width: width, height: height)
-        if film.info.type == .positive {
-            let densityMax = filmCurves.reduce(SIMD3(repeating: -Double.infinity)) { pointwiseMax($0, $1) }
-            gpu.encodeMatrix(on: encoder, input: density, output: correction, rows: rows.map { -$0 },
-                             offset: matrix.transpose * densityMax)
-        } else {
-            gpu.encodeMatrix(on: encoder, input: density, output: correction, rows: rows)
+        var matrix = simd_float3x3(inhibition.matrix.transpose)
+        var maximum = SIMD3<Float>(inhibition.maximum)
+        var k = SIMD3<Float>(inhibition.k)
+        var reference = SIMD3<Float>(inhibition.reference)
+        var positive = UInt32(inhibition.positive ? 1 : 0)
+        gpu.encode("release_inhibitor", on: encoder, textures: [density, correction], grid: density.size) {
+            $0.setBytes(&matrix, length: MemoryLayout<simd_float3x3>.size, index: 0)
+            $0.setBytes(&maximum, length: 16, index: 1)
+            $0.setBytes(&k, length: 16, index: 2)
+            $0.setBytes(&reference, length: 16, index: 3)
+            $0.setBytes(&positive, length: 4, index: 4)
         }
 
         if couplers.diffusionSizeUm > 0 {
@@ -354,10 +362,12 @@ public struct Simulation {
             let tailWeight = SIMD3(repeating: couplers.diffusionTailWeight)
             gpu.encodeWeightedSum(on: encoder, core, times: 1 - tailWeight, plus: tail, times: tailWeight, output: correction)
         }
-        // The corrected exposure into the density's texture (full floats: it's a log exposure),
-        // developed there.
-        gpu.encodeWeightedSum(on: encoder, logExposure, times: SIMD3(repeating: 1),
-                              plus: correction, times: SIMD3(repeating: -1), output: density)
+        // Reversal film saturates on arrival, after diffusion.
+        gpu.encode("receive_inhibitor", on: encoder, textures: [logExposure, correction, density], grid: density.size) {
+            $0.setBytes(&k, length: 16, index: 0)
+            $0.setBytes(&reference, length: 16, index: 1)
+            $0.setBytes(&positive, length: 4, index: 2)
+        }
         gpu.encodeInterpolate(on: encoder, input: density, output: density, axis: axis, values: filmCurvesBeforeCouplers)
         return density
     }
@@ -566,6 +576,8 @@ extension Simulation {
 extension Simulation {
     /// `rgb_in → rgb_out`: filming, printing (skipped when scanning the film itself) and scanning.
     public func encode(_ image: RGBImage, on encoder: Encoder) -> any MTLTexture {
+        // The editor uses its own luminance meter and relies on the same
+        // transfer order here. FilmPipeline meters raw after spectral recovery.
         let logExposure = encodeExpose(encodePreprocess(image, on: encoder), on: encoder)
         return encodePrintAndScan(encodeDevelop(logExposure, on: encoder),
                                   burnMask: encodeBurnMask(logExposure, on: encoder), on: encoder)
@@ -669,14 +681,34 @@ extension Simulation {
     }
 }
 
-/// `compute_density_curves_before_dir_couplers`, f64: shifts each curve's exposure axis by the
-/// inhibition a uniform grey of that density would cause, and resamples on the original axis.
-func curvesBeforeCouplers(_ curves: [SIMD3<Double>], logExposure: [Double], couplers: simd_double3x3,
-                          positive: Bool) -> [SIMD3<Double>] {
-    let densityMax = curves.reduce(SIMD3(repeating: -Double.infinity)) { pointwiseMax($0, $1) }
-    // silver · M, row vector times matrix.
+/// Saturation is calibrated at half the maximum silver density. The receiver
+/// reference deliberately excludes the user-controlled coupler amount.
+struct Inhibition {
+    let maximum, k, reference: SIMD3<Double>
+    let matrix: simd_double3x3
+    let positive: Bool
+
+    init(curves: [SIMD3<Double>], settings: Parameters.DirCouplers, positive: Bool) {
+        self.positive = positive
+        maximum = curves.reduce(.zero) { pointwiseMax($0, $1) }
+        matrix = settings.matrix
+        let ceiling = positive ? maximum * settings.unitMatrix : maximum
+        reference = ceiling * 0.5
+        k = ceiling * SIMD3(positive ? settings.langmuirReceiverKRgb : settings.langmuirDonorKRgb)
+    }
+
+    func correction(_ density: SIMD3<Double>) -> SIMD3<Double> {
+        let signal = positive ? (maximum - density) * matrix : density
+        let saturated = signal * (k + reference) / pointwiseMax(k + signal, SIMD3(repeating: 1e-30))
+        return positive ? saturated : saturated * matrix
+    }
+}
+
+func curvesBeforeCouplers(_ curves: [SIMD3<Double>], logExposure: [Double],
+                          inhibition: Inhibition) -> [SIMD3<Double>] {
+    let positive = inhibition.positive
     let shifted = zip(curves, logExposure).map { density, exposure in
-        SIMD3(repeating: exposure) - (positive ? densityMax - density : density) * couplers
+        SIMD3(repeating: exposure) - inhibition.correction(density)
     }
     var corrected = curves
     for channel in 0..<3 {
@@ -728,6 +760,7 @@ public final class SimulationCache {
     struct FilmingLUTKey: Hashable {
         let film: String
         let method: String
+        let filter: String
         let adaptationWindow: Bool
         let inputGamutCompress: Parameters.InputGamutCompressSpec
         let uv, ir: [Double]

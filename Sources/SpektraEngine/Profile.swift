@@ -260,3 +260,32 @@ public struct ProfileData: DecodableWithConfiguration, Sendable {
 
 /// The engine's bundled data directory (`Resources/`, written by `tools/export_tables.py`).
 let resources = Bundle.module.resourceURL!.appending(component: "Resources")
+
+extension Profile {
+    /// Spectral base and fog tuning from model/develop.py. The print controls
+    /// resample the base itself, while film controls vary a multiplier and tilt.
+    func tuningBase(_ p: Parameters.BaseDensity, wavelengths: [Double]) -> Profile {
+        guard p.active else { return self }
+        let film = info.stage == .filming
+        let gains = [p.yellow, p.magenta, p.cyan]
+        var result = self
+        let base = data.baseDensity
+        if gains.allSatisfy({ $0 == 1 }) && (!film || p.tilt == 0) {
+            guard p.scale != 1 else { return self }
+            result.data.baseDensity = base.map { $0 * p.scale }
+            return result
+        }
+        let peaks: [Double] = film ? [460, 555, 650] : [445, 530, 610]
+        let values = film ? gains : zip(peaks, gains).map { interp($0, wavelengths, base) * $1 }
+        let channels = wavelengths.map { wavelength in
+            SIMD3(interp(wavelength, peaks, values), max(0, 1 + p.tilt * (wavelength - 555) / 95), 0)
+        }
+        let step = wavelengths[1] - wavelengths[0]
+        let smooth = blurSensitivity(channels, sigma: (film ? 35 : 20) / step)
+        // Upstream applies scale inside the non-neutral film model and again on output.
+        result.data.baseDensity = zip(base, smooth).map { d, v in
+            film ? d * p.scale * v.x * v.y * p.scale : v.x * p.scale
+        }
+        return result
+    }
+}

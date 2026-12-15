@@ -3,6 +3,12 @@ import json
 from pathlib import Path
 
 import numpy as np
+from spektrafilm import digest_params, init_params
+from spektrafilm.model.color_filters import COLOR_FILTER_SPECS, color_filter_transmittance
+from spektrafilm.model.couplers import apply_density_correction_dir_couplers
+from spektrafilm.model.develop import develop_simple, _tuned_base_density
+from spektrafilm.runtime.params_schema import FilmBaseParams, PrintBaseParams
+
 from spektrafilm.utils.fast_gaussian_filter import fast_gaussian_filter
 from spektrafilm.utils.gamut_compression import InputGamutCompressSpec
 from spektrafilm.utils.spectral_upsampling import compute_tc_lut
@@ -32,8 +38,45 @@ with out.open("w") as f:
 
 folder = root / "golden/primitives"
 folder.mkdir(exist_ok=True, parents=True)
-x = np.random.default_rng(42).random((96, 128, 3)).astype(np.float32).astype(float)
-for name, width in [("blur_equal", 3.0), ("blur_wide", 100.0)]:
-    sigma = np.full(3, width)
+rng = np.random.default_rng(42)
+for name, widths in {
+    "blur_fir": (0.6, 1.3, 2.9), "blur_iir": (3.0, 11.0, 40.0),
+    "blur_mixed": (0.0, 2.0, 7.5), "blur_tiny": (2.9, 1.0, 0.4),
+    "blur_equal": (3.0,) * 3, "blur_wide": (100.0,) * 3,
+}.items():
+    shape = (6, 8, 3) if name == "blur_tiny" else (96, 128, 3)
+    x = rng.random(shape).astype(np.float32).astype(float)
+    sigma = np.array(widths)
     for key, a in dict(x=x, sigma=sigma, out=fast_gaussian_filter(x, sigma)).items():
         np.save(folder / f"{name}_{key}.npy", a)
+
+filters = {k: color_filter_transmittance(k).ravel().tolist() for k in COLOR_FILTER_SPECS}
+(resources / "camera_filters.json").write_text(json.dumps(filters, allow_nan=False))
+exposure = np.array([[[-1., 0.2, 0.55], [0.5, -0.4, -0.8], [0., 0., 0.]]])
+with out.open("a") as f:
+    print("let developmentInput: [Float] =", exposure.flatten().tolist(), file=f)
+    print("let developmentProbes: [String: [Float]] = [", file=f)
+    for stock in ["kodak_portra_400", "fujifilm_velvia_100", "kodak_doublex"]:
+        params = digest_params(init_params(stock, "kodak_portra_endura"))
+        info = json.loads((resources / f"profiles/{stock}.json").read_text())
+        data = info["data"]
+        curves = np.array(data["density_curves"])
+        if stock == "kodak_doublex":
+            curves = curves[:, [np.argmin(abs(np.array(data["development_time"]) - 8))]]
+        curves -= curves.min(axis=0)
+        axis = np.array(data["log_exposure"])
+        raw = exposure[:, :, :curves.shape[1]].copy()
+        c = params.film_render.dir_couplers
+        c.diffusion_size_um = 0
+        c.amount = 0.8
+        density = develop_simple(raw, axis, curves)
+        result = apply_density_correction_dir_couplers(density, raw, 1, axis, curves, c, info["info"]["type"])
+        print(f'    "{stock}": {result.ravel().tolist()},', file=f)
+    print("]", file=f)
+    for film, stock in [(True, "kodak_portra_400"), (False, "kodak_portra_endura")]:
+        data = json.loads((resources / f"profiles/{stock}.json").read_text())["data"]
+        base = np.array(data["base_density"], dtype=float).reshape(-1)
+        p = FilmBaseParams(tilt=0.15) if film else PrintBaseParams()
+        p.scale, p.cyan, p.yellow = 1.1, 0.7, 1.25
+        values = _tuned_base_density(base, p, is_film=film)[[12, 21, 38, 49, 59]]
+        print("let", "filmBaseProbe" if film else "printBaseProbe", "=", values.tolist(), file=f)

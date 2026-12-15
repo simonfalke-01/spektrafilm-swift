@@ -126,7 +126,8 @@ import Testing
     #expect(tables.colourSpaces.count == 7 && tables.chromaticAdaptation.count == 3)
 
     let filters = try Tables.loadNeutralPrintFilters()
-    #expect(filters["kodak_2383"]?["TH-KG3"]?["kodak_vision3_500t"] == SIMD3(0.0, 44.613539160437185, 56.764119641390934))
+    // Recalibrated against the experimental spectral and development paths.
+    #expect(filters["kodak_2383"]?["TH-KG3"]?["kodak_vision3_500t"] == SIMD3(0, 44.217738445672815, 53.63022859375656))
     // The black-and-white stocks' entries, which tools/export_tables.py alone doesn't write
     // (tools/black_and_white.py after it does).
     #expect(filters["kodak_2302"]?["TH-KG3"]?["kodak_doublex"] == SIMD3(0.0, 1.3603519458822788, 1.4648221433543327))

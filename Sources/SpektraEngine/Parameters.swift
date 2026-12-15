@@ -43,6 +43,7 @@ public struct Parameters: Codable, Sendable, Equatable {
         public var exposureCompensationEv = 0.0
         public var autoExposure = true
         public var autoExposureMethod = "center_weighted"
+        public var colorFilter = "none"
         public var filterUv = [0.0, 410, 8]
         public var filterIr = [0.0, 675, 15]
         public var lensBlurUm = 0.0
@@ -178,6 +179,7 @@ extension Parameters {
     }
 
     public struct PrintRender: Codable, Sendable, Equatable {
+        public var base = BaseDensity()
         /// As ``FilmRender/developmentTime``, for a black-and-white print film.
         public var developmentTime: Double?
         public var densityCurvesMorph = PrintCurvesMorph()
@@ -264,6 +266,7 @@ extension Parameters {
 
 extension Parameters {
     public struct FilmRender: Codable, Sendable, Equatable {
+        public var base = BaseDensity()
         /// The minutes a black-and-white film is developed for (`chemistry.development_time`, of
         /// Spektrafilm's `dev`): the nearest its profile was measured at, or without a time its
         /// standard one (``Profile/developed(minutes:)``). A colour film is developed one way.
@@ -311,14 +314,18 @@ extension Parameters {
         public var diffusionSizeUm = 20.0
         /// Exponential tail of the inhibitor diffusion.
         public var diffusionTailUm = 200.0
-        public var diffusionTailWeight = 0.06
+        public var diffusionTailWeight = 0.03
+        public var langmuirDonorKRgb = [1.0, 1.0, 1.0]
+        public var langmuirReceiverKRgb = [1.0, 1.0, 1.0]
 
         /// `compute_dir_couplers_matrix` × amount: row = donor layer, column = receiving layer.
-        var matrix: simd_double3x3 {
+        var matrix: simd_double3x3 { amount * unitMatrix }
+
+        var unitMatrix: simd_double3x3 {
             let r = gammaInterlayerRToGb, g = gammaInterlayerGToRb, b = gammaInterlayerBToRg
             let same = gammaSamelayerRgb.map { $0 * inhibitionSamelayer }
             let i = inhibitionInterlayer
-            return amount * simd_double3x3(rows: [
+            return simd_double3x3(rows: [
                 SIMD3(same[0], r[0] * i, r[1] * i),
                 SIMD3(g[0] * i, same[1], g[1] * i),
                 SIMD3(b[0] * i, b[1] * i, same[2]),
@@ -358,15 +365,28 @@ extension Parameters {
             filmRender.dirCouplers.gammaInterlayerGToRb = g
             filmRender.dirCouplers.gammaInterlayerBToRg = b
         }
-        switch film.info.type {
-        case .positive: setCouplers([0.12, 0.08, 0.06], [0.12, 0.06], [0.08, 0.06], [0.06, 0.06])
-        case .negative: setCouplers([0.336, 0.319, 0.273], [0.353, 0.302], [0.154, 0.353], [0.168, 0.226])
-        }
         applyHalationPreset(film)
         switch film.info.stock {
-        case "fujifilm_velvia_100": setCouplers([0.108, 0.072, 0.054], [0.108, 0.054], [0.072, 0.054], [0.054, 0.054])
-        case "fujifilm_provia_100f": setCouplers([0.156, 0.104, 0.078], [0.156, 0.078], [0.104, 0.078], [0.078, 0.078])
-        default: break
+        // The Negs infrared slides have steep reversal curves. Experimental's
+        // generic slide preset folds their corrected exposure axes at mid-grey.
+        case "fotufilm_infrared_color", "kodak_aerochrome_1443":
+            setCouplers([0.12, 0.08, 0.06], [0.12, 0.06], [0.08, 0.06], [0.06, 0.06])
+        case "fujifilm_velvia_100": setCouplers([0.2398, 0.0662, 0.144], [0.0707, 0.2367], [0.0119, 0.038], [0.0111, 0.1413])
+        case "kodak_ektachrome_100": setCouplers([0.2291, 0.1029, 0.2651], [0.1449, 0.156], [0.0496, 0.0874], [0.0571, 0.2462])
+        case "kodak_kodachrome_64": setCouplers([0.2942, 0.0841, 0.2492], [0.1699, 0.2188], [0.0625, 0.0692], [0.1153, 0.2359])
+        case "fujifilm_provia_100f": setCouplers([0.2786, 0.1257, 0.348], [0.1448, 0.2003], [0.0516, 0.125], [0.0518, 0.3089])
+        default:
+            if film.info.type == .positive {
+                setCouplers([0.2291, 0.1029, 0.2651], [0.1449, 0.156], [0.0496, 0.0874], [0.0571, 0.2462])
+            } else if film.info.use == .cine && film.info.channelModel == .colour {
+                if film.info.referenceIlluminant.uppercased().hasPrefix("T") {
+                    setCouplers([0.4601, 0.4433, 0.4414], [0.4313, 0.3157], [0.3145, 0.389], [0.2423, 0.2506])
+                } else {
+                    setCouplers([0.5456, 0.5434, 0.3766], [0.4263, 0.2781], [0.2051, 0.5015], [0.295, 0.2449])
+                }
+            } else {
+                setCouplers([0.5159, 0.5934, 0.2829], [0.4032, 0.2488], [0.2227, 0.434], [0.1829, 0.1799])
+            }
         }
         if film.info.channelModel == .blackAndWhite {
             // One layer, read into three channels (``Profile``): it takes the first of each
@@ -400,4 +420,15 @@ extension Parameters {
 extension SIMD3 where Scalar == Double {
     /// A per-channel parameter as Python stores it, a 3-element list.
     init(_ values: [Double]) { self.init(values[0], values[1], values[2]) }
+}
+
+extension Parameters {
+    public struct BaseDensity: Codable, Sendable, Equatable {
+        public var active = true
+        public var scale = 1.0
+        public var cyan = 1.0
+        public var magenta = 1.0
+        public var yellow = 1.0
+        public var tilt = 0.0
+    }
 }

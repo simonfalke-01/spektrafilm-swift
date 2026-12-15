@@ -66,3 +66,29 @@ kernel void multiply_rgb(texture2d<float, access::read> a [[texture(0)]],
                          uint2 gid [[thread_position_in_grid]]) {
     output.write(float4(a.read(gid).rgb * b.read(gid).rgb, 1.0), gid);
 }
+
+inline float3 langmuir(float3 signal, float3 k, float3 reference) {
+    return signal * (k + reference) / max(k + signal, 1e-30f);
+}
+
+kernel void release_inhibitor(texture2d<float, access::read> density [[texture(0)]],
+                              texture2d<float, access::write> output [[texture(1)]],
+                              constant float3x3 &matrix [[buffer(0)]],
+                              constant float3 &maximum [[buffer(1)]],
+                              constant float3 &k [[buffer(2)]],
+                              constant float3 &reference [[buffer(3)]],
+                              constant uint &positive [[buffer(4)]], uint2 gid [[thread_position_in_grid]]) {
+    float3 d = density.read(gid).rgb;
+    float3 donor = positive ? maximum - d : langmuir(d, k, reference);
+    output.write(float4(matrix * donor, 1), gid);
+}
+
+kernel void receive_inhibitor(texture2d<float, access::read> exposure [[texture(0)]],
+                              texture2d<float, access::read> correction [[texture(1)]],
+                              texture2d<float, access::write> output [[texture(2)]],
+                              constant float3 &k [[buffer(0)]],
+                              constant float3 &reference [[buffer(1)]],
+                              constant uint &positive [[buffer(2)]], uint2 gid [[thread_position_in_grid]]) {
+    float3 c = correction.read(gid).rgb;
+    output.write(float4(exposure.read(gid).rgb - (positive ? langmuir(c, k, reference) : c), 1), gid);
+}
