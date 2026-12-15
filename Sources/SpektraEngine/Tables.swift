@@ -72,12 +72,16 @@ public struct Tables: Decodable, Sendable {
 extension Tables.ColourSpace {
     /// The transfer function's number in the Metal kernels (`decode_channel`, `encode_channel`).
     var transferIndex: UInt32 {
-        ["linear": 0, "sRGB": 1, "gamma": 2, "BT.2020": 3, "ROMM RGB": 4][cctf]!
+        ["linear": 0, "sRGB": 1, "gamma": 2, "BT.2020": 3, "ROMM RGB": 4, "DaVinci Intermediate": 5, "V-Log": 6][cctf]!
     }
 
     /// colour-science's `cctf_decoding` for this space: encoded value → linear, in f64.
     public func decode(_ value: Double) -> Double {
         switch cctf {
+        case "DaVinci Intermediate":
+            return value <= 0.02740668 ? value / 10.44426855 : exp2(value / 0.07329248 - 7) - 0.0075
+        case "V-Log":
+            return value < 0.181 ? (value - 0.125) / 5.6 : pow(10, (value - 0.598206) / 0.241514) - 0.00873
         case "sRGB":
             return 0.0031308 * 12.92 >= value ? value / 12.92 : spow((value + 0.055) / 1.055, 2.4)
         case "gamma":

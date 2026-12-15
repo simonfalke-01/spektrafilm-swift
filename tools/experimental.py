@@ -60,9 +60,12 @@ with out.open("a") as f:
         params = digest_params(init_params(stock, "kodak_portra_endura"))
         info = json.loads((resources / f"profiles/{stock}.json").read_text())
         data = info["data"]
-        curves = np.array(data["density_curves"])
-        if stock == "kodak_doublex":
-            curves = curves[:, [np.argmin(abs(np.array(data["development_time"]) - 8))]]
+        from spektrafilm.model.density_curves import select_development_time
+        from spektrafilm.utils.morph_curves import apply_print_curves_morph_with_layers
+        select_development_time(params.film.data, 8)
+        curves, _ = apply_print_curves_morph_with_layers(
+            params.film.data.log_exposure, params.film.data.density_curves_model,
+            params.film_render.chemistry, profile_type=info["info"]["type"])
         curves -= curves.min(axis=0)
         axis = np.array(data["log_exposure"])
         raw = exposure[:, :, :curves.shape[1]].copy()
@@ -80,3 +83,17 @@ with out.open("a") as f:
         p.scale, p.cyan, p.yellow = 1.1, 0.7, 1.25
         values = _tuned_base_density(base, p, is_film=film)[[12, 21, 38, 49, 59]]
         print("let", "filmBaseProbe" if film else "printBaseProbe", "=", values.tolist(), file=f)
+
+# Resolve the class defaults exactly as params_builder does, only for listed stocks.
+from spektrafilm.data.presets_loader import read_grain_presets
+
+grain = read_grain_presets()
+defaults = grain.pop("defaults")
+resolved = {}
+for stock, values in grain.items():
+    path = resources / f"profiles/{stock}.json"
+    if path.exists():
+        info = json.loads(path.read_text())["info"]
+        selected = {**defaults[info.get("channel_model", "color")][info["type"]], **values}
+        resolved[stock] = {k: [x for x in v if x is not None] for k, v in selected.items()}
+(resources / "grain_presets.json").write_text(json.dumps(resolved, indent=2))

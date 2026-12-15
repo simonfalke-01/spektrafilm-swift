@@ -112,21 +112,21 @@ public struct ProfileData: DecodableWithConfiguration, Sendable {
     public let developments: [Development]
 
     public struct DensityCurvesModel: Decodable, Sendable {
-        /// Only a sum of normal CDFs per layer is ported, under both names Spektrafilm has given
-        /// it, so a profile fitted with another model fails to load rather than being read as one.
         public let modelType: ModelType
         /// Channels × layers.
         public let centers: [[Double]]
         public let amplitudes: [[Double]]
         public let sigmas: [[Double]]
+        public var alphas: [[Double]]? = nil
 
         public enum ModelType: String, Decodable, Sendable {
+            case septic = "sept_norm_cdfs"
             case cdfs
             case normCDFs = "norm_cdfs"
         }
 
         enum CodingKeys: String, CodingKey {
-            case centers, amplitudes, sigmas
+            case centers, amplitudes, sigmas, alphas
             case modelType = "model_type"
         }
     }
@@ -238,7 +238,8 @@ public struct ProfileData: DecodableWithConfiguration, Sendable {
                         modelType: fitted.modelType,
                         centers: [[Double]](repeating: fitted.centers[time], count: 3),
                         amplitudes: [[Double]](repeating: fitted.amplitudes[time], count: 3),
-                        sigmas: [[Double]](repeating: fitted.sigmas[time], count: 3)))
+                        sigmas: [[Double]](repeating: fitted.sigmas[time], count: 3),
+                        alphas: fitted.alphas.map { Array(repeating: $0[time], count: 3) }))
             }
             let standard = Development.asked(nil, of: developments)!
             baseDensity = standard.baseDensity
@@ -286,6 +287,17 @@ extension Profile {
         result.data.baseDensity = zip(base, smooth).map { d, v in
             film ? d * p.scale * v.x * v.y * p.scale : v.x * p.scale
         }
+        return result
+    }
+}
+
+extension Profile {
+    func applyingChemistry(_ chemistry: Parameters.PrintCurvesMorph) -> Profile {
+        let fitted = fittedLayers(data.densityCurvesModel, logExposure: data.logExposure,
+                                  morph: chemistry, positive: info.type == .positive)
+        var result = self
+        result.data.densityCurves = fitted.map { $0.reduce(.zero, +) }
+        result.data.densityCurvesLayers = fitted
         return result
     }
 }

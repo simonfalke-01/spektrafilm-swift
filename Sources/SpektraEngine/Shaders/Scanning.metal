@@ -32,6 +32,8 @@ inline float encode_channel(float v, uint transfer, float gamma) {
     case 1: return v <= 0.0031308f ? v * 12.92f : 1.055f * spow(v, 1.0f / 2.4f) - 0.055f;
     case 2: return pow(v, gamma);
     case 3: return v < 0.018f ? v * 4.5f : 1.099f * spow(v, 0.45f) - 0.099f;
+    case 5: return v <= 0.00262409f ? v * 10.44426855f : (log2(v + 0.0075f) + 7.0f) * 0.07329248f;
+    case 6: return v < 0.01f ? v * 5.6f + 0.125f : 0.241514f * log10(v + 0.00873f) + 0.598206f;
     case 4: return v < pow(16.0f, 1.8f / (1.0f - 1.8f)) ? v * 16.0f : spow(v, 1.0f / 1.8f);
     default: return v;
     }

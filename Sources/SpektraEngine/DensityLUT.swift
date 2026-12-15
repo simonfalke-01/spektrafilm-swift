@@ -7,9 +7,12 @@ struct DensityLUT {
     let buffer: any MTLBuffer
     let low, scale: SIMD3<Float>
     let size: UInt32
+    let linear: Bool
 
     init(gpu: GPU, size n: Int, low: SIMD3<Double>, high: SIMD3<Double>,
-         dyes: [SIMD4<Float>], weights: [SIMD4<Float>], gain: Double = 1, offset: SIMD3<Double> = .zero) {
+         dyes: [SIMD4<Float>], weights: [SIMD4<Float>], gain: Double = 1, offset: SIMD3<Double> = .zero,
+         inverse: ((SIMD3<Double>) -> SIMD3<Double>)? = nil) {
+        linear = inverse != nil
         size = UInt32(n)
         self.low = SIMD3(low)
         scale = SIMD3(SIMD3<Double>(repeating: Double(n-1)) / (high-low))
@@ -20,6 +23,10 @@ struct DensityLUT {
         for i in 0..<count {
             let pos = SIMD3(Double(i/n/n), Double(i/n%n), Double(i%n))
             let density = SIMD4(low + (high-low)*pos/Double(n-1), 1)
+            if let inverse {
+                nodes[4*i] = SIMD3<Float>(inverse(SIMD3(density.x, density.y, density.z)))
+                continue
+            }
             var v = SIMD3<Double>.zero
             for b in bands.indices { v += pow(10, -dot(density,bands[b])) * response[b] }
             v = pointwiseMax(v*gain + offset, .zero) + SIMD3(repeating: 1e-10)
@@ -51,12 +58,14 @@ struct DensityLUT {
 
     func lookup(_ input: any MTLTexture, gpu: GPU, encoder: Encoder) -> any MTLTexture {
         let out = gpu.makeTexture(width: input.width, height: input.height)
+        var outputLinear: UInt32 = linear ? 1 : 0
         var n = size, origin = low, multiplier = scale
         gpu.encode("density_lookup", on: encoder, textures: [input,out], grid: input.size) {
             $0.setBuffer(buffer, offset: 0, index: 0)
             $0.setBytes(&origin, length: 16, index: 1)
             $0.setBytes(&multiplier, length: 16, index: 2)
             $0.setBytes(&n, length: 4, index: 3)
+            $0.setBytes(&outputLinear, length: 4, index: 4)
         }
         return out
     }

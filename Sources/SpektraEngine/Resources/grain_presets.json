@@ -1,0 +1,452 @@
+{
+  "kodak_gold_200": {
+    "rms_granularity": [
+      5.0,
+      5.0,
+      5.0
+    ],
+    "uniformity": [
+      0.97,
+      0.97,
+      0.97
+    ],
+    "density_min": [
+      0.03,
+      0.03,
+      0.03
+    ],
+    "particle_scale_sublayers": [
+      1.0,
+      0.4,
+      0.25
+    ]
+  },
+  "kodak_ultramax_400": {
+    "rms_granularity": [
+      6.0,
+      6.0,
+      6.0
+    ],
+    "uniformity": [
+      0.97,
+      0.97,
+      0.97
+    ],
+    "density_min": [
+      0.03,
+      0.03,
+      0.03
+    ],
+    "particle_scale_sublayers": [
+      1.0,
+      0.4,
+      0.25
+    ]
+  },
+  "kodak_ektar_100": {
+    "rms_granularity": [
+      4.0,
+      4.0,
+      4.0
+    ],
+    "uniformity": [
+      0.97,
+      0.97,
+      0.97
+    ],
+    "density_min": [
+      0.03,
+      0.03,
+      0.03
+    ],
+    "particle_scale_sublayers": [
+      1.0,
+      0.4,
+      0.25
+    ]
+  },
+  "kodak_portra_160": {
+    "rms_granularity": [
+      3.5,
+      3.5,
+      3.5
+    ],
+    "uniformity": [
+      0.97,
+      0.97,
+      0.97
+    ],
+    "density_min": [
+      0.03,
+      0.03,
+      0.03
+    ],
+    "particle_scale_sublayers": [
+      1.0,
+      0.4,
+      0.25
+    ]
+  },
+  "kodak_portra_400": {
+    "rms_granularity": [
+      4.5,
+      4.5,
+      4.5
+    ],
+    "uniformity": [
+      0.97,
+      0.97,
+      0.97
+    ],
+    "density_min": [
+      0.03,
+      0.03,
+      0.03
+    ],
+    "particle_scale_sublayers": [
+      1.0,
+      0.4,
+      0.25
+    ]
+  },
+  "kodak_portra_800": {
+    "rms_granularity": [
+      6.0,
+      6.0,
+      6.0
+    ],
+    "uniformity": [
+      0.97,
+      0.97,
+      0.97
+    ],
+    "density_min": [
+      0.03,
+      0.03,
+      0.03
+    ],
+    "particle_scale_sublayers": [
+      1.0,
+      0.4,
+      0.25
+    ]
+  },
+  "kodak_portra_800_push1": {
+    "rms_granularity": [
+      7.0,
+      7.0,
+      7.0
+    ],
+    "uniformity": [
+      0.97,
+      0.97,
+      0.97
+    ],
+    "density_min": [
+      0.03,
+      0.03,
+      0.03
+    ],
+    "particle_scale_sublayers": [
+      1.0,
+      0.4,
+      0.25
+    ]
+  },
+  "kodak_portra_800_push2": {
+    "rms_granularity": [
+      9.0,
+      9.0,
+      9.0
+    ],
+    "uniformity": [
+      0.97,
+      0.97,
+      0.97
+    ],
+    "density_min": [
+      0.03,
+      0.03,
+      0.03
+    ],
+    "particle_scale_sublayers": [
+      1.0,
+      0.4,
+      0.25
+    ]
+  },
+  "fujifilm_c200": {
+    "rms_granularity": [
+      4.0,
+      4.0,
+      4.0
+    ],
+    "uniformity": [
+      0.97,
+      0.97,
+      0.97
+    ],
+    "density_min": [
+      0.03,
+      0.03,
+      0.03
+    ],
+    "particle_scale_sublayers": [
+      1.0,
+      0.4,
+      0.25
+    ]
+  },
+  "fujifilm_xtra_400": {
+    "rms_granularity": [
+      4.0,
+      4.0,
+      4.0
+    ],
+    "uniformity": [
+      0.97,
+      0.97,
+      0.97
+    ],
+    "density_min": [
+      0.03,
+      0.03,
+      0.03
+    ],
+    "particle_scale_sublayers": [
+      1.0,
+      0.4,
+      0.25
+    ]
+  },
+  "fujifilm_pro_400h": {
+    "rms_granularity": [
+      4.0,
+      4.0,
+      4.0
+    ],
+    "uniformity": [
+      0.97,
+      0.97,
+      0.97
+    ],
+    "density_min": [
+      0.03,
+      0.03,
+      0.03
+    ],
+    "particle_scale_sublayers": [
+      1.0,
+      0.4,
+      0.25
+    ]
+  },
+  "kodak_ektachrome_100": {
+    "rms_granularity": [
+      8.0,
+      8.0,
+      8.0
+    ],
+    "uniformity": [
+      0.97,
+      0.97,
+      0.97
+    ],
+    "density_min": [
+      0.03,
+      0.03,
+      0.03
+    ],
+    "particle_scale_sublayers": [
+      1.0,
+      0.4,
+      0.25
+    ]
+  },
+  "kodak_kodachrome_64": {
+    "rms_granularity": [
+      10.0,
+      10.0,
+      10.0
+    ],
+    "uniformity": [
+      0.97,
+      0.97,
+      0.97
+    ],
+    "density_min": [
+      0.03,
+      0.03,
+      0.03
+    ],
+    "particle_scale_sublayers": [
+      1.0,
+      0.4,
+      0.25
+    ]
+  },
+  "fujifilm_velvia_100": {
+    "rms_granularity": [
+      8.0,
+      8.0,
+      8.0
+    ],
+    "uniformity": [
+      0.97,
+      0.97,
+      0.97
+    ],
+    "density_min": [
+      0.03,
+      0.03,
+      0.03
+    ],
+    "particle_scale_sublayers": [
+      1.0,
+      0.4,
+      0.25
+    ]
+  },
+  "fujifilm_provia_100f": {
+    "rms_granularity": [
+      8.0,
+      8.0,
+      8.0
+    ],
+    "uniformity": [
+      0.97,
+      0.97,
+      0.97
+    ],
+    "density_min": [
+      0.03,
+      0.03,
+      0.03
+    ],
+    "particle_scale_sublayers": [
+      1.0,
+      0.4,
+      0.25
+    ]
+  },
+  "kodak_vision3_50d": {
+    "rms_granularity": [
+      7.0,
+      7.0,
+      12.0
+    ],
+    "uniformity": [
+      0.97,
+      0.95,
+      0.97
+    ],
+    "density_min": [
+      0.03,
+      0.03,
+      0.03
+    ],
+    "particle_scale_sublayers": [
+      1.0,
+      0.4,
+      0.25
+    ]
+  },
+  "kodak_vision3_250d": {
+    "rms_granularity": [
+      10.0,
+      11.0,
+      18.0
+    ],
+    "uniformity": [
+      0.97,
+      0.94,
+      0.97
+    ],
+    "density_min": [
+      0.1,
+      0.11,
+      0.12
+    ],
+    "particle_scale_sublayers": [
+      1.0,
+      0.4,
+      0.25
+    ]
+  },
+  "kodak_vision3_200t": {
+    "rms_granularity": [
+      7.0,
+      8.0,
+      17.0
+    ],
+    "uniformity": [
+      0.97,
+      0.97,
+      0.97
+    ],
+    "density_min": [
+      0.03,
+      0.03,
+      0.12
+    ],
+    "particle_scale_sublayers": [
+      1.0,
+      0.4,
+      0.25
+    ]
+  },
+  "kodak_vision3_500t": {
+    "rms_granularity": [
+      9.0,
+      13.0,
+      30.0
+    ],
+    "uniformity": [
+      0.93,
+      0.97,
+      0.99
+    ],
+    "density_min": [
+      0.12,
+      0.1,
+      0.35
+    ],
+    "particle_scale_sublayers": [
+      1.0,
+      0.3,
+      0.25
+    ]
+  },
+  "kodak_doublex": {
+    "rms_granularity": [
+      14.0
+    ],
+    "uniformity": [
+      0.6
+    ],
+    "density_min": [
+      0.01
+    ],
+    "particle_scale_sublayers": [
+      1.0,
+      0.4,
+      0.25
+    ]
+  },
+  "kodak_trix": {
+    "rms_granularity": [
+      44.0
+    ],
+    "uniformity": [
+      0.6
+    ],
+    "density_min": [
+      0.003
+    ],
+    "particle_scale_sublayers": [
+      1.0,
+      0.4,
+      0.25
+    ]
+  }
+}

@@ -42,10 +42,9 @@ import Testing
 }
 
 @Test(.tags(.logic)) func unknownCurveModelFailsToLoad() throws {
-    // Spektrafilm's `dev` has a skewed model too, which no profile uses yet.
     let url = resources.appending(components: "profiles", "kodak_doublex.json")
     let json = try String(contentsOf: url, encoding: .utf8)
-        .replacing(#""model_type": "norm_cdfs""#, with: #""model_type": "sept_norm_cdfs""#)
+        .replacing(#""model_type": "norm_cdfs""#, with: #""model_type": "unrecognized_cdfs""#)
     #expect(throws: DecodingError.self) { try JSONDecoder().decode(Profile.self, from: Data(json.utf8)) }
 }
 
@@ -64,17 +63,17 @@ import Testing
     let data = try Profile.load("kodak_doublex").data
     #expect(data.developments.map(\.minutes) == [4, 5, 6.5, 9, 12])
     // The standard development, 6.5 minutes: the third column.
-    #expect(data.logSensitivity[40] == SIMD3(repeating: -0.8844777543816901))
+    #expect(data.logSensitivity[40] == SIMD3(repeating: -0.884478))
     #expect(data.channelDensity[40] == SIMD3(1, 0, 0))
-    #expect(data.densityCurves[128] == SIMD3(repeating: 1.0957009053913696))
-    #expect(data.baseDensity[34] == 0.20916635637401282)
-    #expect(data.densityCurvesLayers[200][1] == SIMD3(repeating: 0.5564849115012441))
-    #expect(data.densityCurvesModel.sigmas == [[Double]](repeating: [0.4358464913906826, 0.627575009130178, 0.6302112268747068], count: 3))
+    #expect(data.densityCurves[128] == SIMD3(repeating: 1.09603))
+    #expect(data.baseDensity[34] == 0.209166)
+    #expect(data.densityCurvesLayers[200][1] == SIMD3(repeating: 0.562181))
+    #expect(data.densityCurvesModel.sigmas == [[Double]](repeating: [0.437747, 0.629042, 0.63252], count: 3))
     #expect(data.logSensitivity.filter(\.x.isNaN).count == 33)
     // Tri-X Reversal has one development, and its base density as a flat list.
     let triX = try Profile.load("kodak_trix").data
     #expect(triX.developments.map(\.minutes) == [1])
-    #expect(triX.baseDensity[34] == 0.21563851598139488 && triX.densityCurves[128].x == 0.07852433984913283)
+    #expect(triX.baseDensity[34] == 0.215639 && triX.densityCurves[128].x == 0.076791)
 }
 
 /// A black-and-white stock developed for a time is the measured one nearest, the shorter of two
@@ -82,14 +81,14 @@ import Testing
 @Test(.tags(.logic)) func developmentTimeSelectsTheNearestMeasured() throws {
     let doubleX = try Profile.load("kodak_doublex")
     // The curve at one exposure, for each measured time (the profile's columns).
-    let curve = [4: 0.7662824461682298, 5: 0.9201443595503129, 6.5: 1.0957009053913696, 9: 1.382116116572412,
-                 12: 1.7733230229264347]
+    let curve = [4: 0.766634, 5: 0.920449, 6.5: 1.09603, 9: 1.383101,
+                 12: 1.774625]
     for (asked, developed) in [(nil, 6.5), (6.5, 6.5), (8, 9), (4.5, 4), (5.75, 5), (0, 4), (100, 12)] as [(Double?, Double)] {
         #expect(doubleX.developed(minutes: asked).data.densityCurves[128] == SIMD3(repeating: curve[developed]!), "\(asked ?? .nan)")
     }
     let nine = doubleX.developed(minutes: 9).data
-    #expect(nine.baseDensity[34] == 0.2414581745698535)
-    #expect(nine.densityCurvesLayers[200][1] == SIMD3(repeating: 0.6766898220973119))
+    #expect(nine.baseDensity[34] == 0.241458)
+    #expect(nine.densityCurvesLayers[200][1] == SIMD3(repeating: 0.67812))
     #expect(nine.densityCurvesModel.sigmas != doubleX.data.densityCurvesModel.sigmas)
     #expect(nine.logSensitivity.map(\.x.bitPattern) == doubleX.data.logSensitivity.map(\.x.bitPattern))
 
@@ -99,12 +98,12 @@ import Testing
 
 @Test(.tags(.logic)) func portra400MatchesPython() throws {
     let data = try Profile.load("kodak_portra_400").data
-    #expect(data.logSensitivity[40] == SIMD3(-0.9824191972671685, -1.0024959892315966, -4.379553426017711))
-    #expect(data.densityCurves[128] == SIMD3(0.9538226804904694, 0.9572861189865028, 1.174331579376008))
-    #expect(data.baseDensity[60] == 0.21508437938098854)
-    #expect(data.densityCurvesLayers[200][1] == SIMD3(0.6910055968536973, 0.6175314338154064, 0.7473892501569543))
-    #expect(data.hanatos2025AdaptationSurfaceParams[2][14] == -4.1162382406373439)
-    #expect(data.densityCurvesModel.sigmas[0] == [0.4451180833109703, 0.5320397440430884, 0.526493691170658])
+    #expect(data.logSensitivity[40] == SIMD3(-0.982419, -1.002497, -4.379553))
+    #expect(data.densityCurves[128] == SIMD3(0.953874, 0.957297, 1.174501))
+    #expect(data.baseDensity[60] == 0.215084)
+    #expect(data.densityCurvesLayers[200][1] == SIMD3(0.691094, 0.617108, 0.747828))
+    #expect(data.hanatos2025AdaptationSurfaceParams[2][14] == -4.116238)
+    #expect(data.densityCurvesModel.sigmas[0] == [0.445125, 0.532044, 0.526498])
     // Python counts 22 NaNs in channel_density and 20 in base_density.
     let channelDensityValues = data.channelDensity.flatMap { [$0.x, $0.y, $0.z] }
     #expect(channelDensityValues.filter(\.isNaN).count == 22)
@@ -123,14 +122,14 @@ import Testing
     #expect(tables.illuminants["BB3200"]?[40] == 1.044056219635459)
     #expect(tables.dichroicFilters[30] == SIMD3(1.0, 5.686362830603642e-08, 0.9505199229902971))
     #expect(tables.colourSpaces["ProPhoto RGB"]?.rgbToXYZ[0] == SIMD3(0.7977, 0.1352, 0.0313))
-    #expect(tables.colourSpaces.count == 7 && tables.chromaticAdaptation.count == 3)
+    #expect(tables.colourSpaces.count == 9 && tables.chromaticAdaptation.count == 3)
 
     let filters = try Tables.loadNeutralPrintFilters()
-    // Recalibrated against the experimental spectral and development paths.
-    #expect(filters["kodak_2383"]?["TH-KG3"]?["kodak_vision3_500t"] == SIMD3(0, 44.217738445672815, 53.63022859375656))
+    // Experimental reference filter values.
+    #expect(filters["kodak_2383"]?["TH-KG3"]?["kodak_vision3_500t"] == SIMD3(0.0, 45.7042, 54.841))
     // The black-and-white stocks' entries, which tools/export_tables.py alone doesn't write
     // (tools/black_and_white.py after it does).
-    #expect(filters["kodak_2302"]?["TH-KG3"]?["kodak_doublex"] == SIMD3(0.0, 1.3603519458822788, 1.4648221433543327))
+    #expect(filters["kodak_2302"]?["TH-KG3"]?["kodak_doublex"] == SIMD3(0.0, 32.9645, 43.719))
     let profiles = try Profile.stocks().map(Profile.load).map(\.info)
     for paper in profiles where paper.stage == .printing {
         for film in profiles where film.stage == .filming {

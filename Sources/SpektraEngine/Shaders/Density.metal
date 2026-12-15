@@ -8,7 +8,7 @@ kernel void density_lookup(texture2d<float,access::read> image [[texture(0)]],
                            texture2d<float,access::write> out [[texture(1)]],
                            device const DensityNode *nodes [[buffer(0)]],
                            constant float3 &low [[buffer(1)]], constant float3 &scale [[buffer(2)]],
-                           constant uint &n [[buffer(3)]], uint2 id [[thread_position_in_grid]]) {
+                           constant uint &n [[buffer(3)]], constant uint &linear [[buffer(4)]], uint2 id [[thread_position_in_grid]]) {
     float3 p = clamp((image.read(id).rgb-low)*scale,0.f,float(n-1));
     uint3 base = min(uint3(p),uint3(n-2));
     float3 t = p-float3(base);
@@ -28,5 +28,5 @@ kernel void density_lookup(texture2d<float,access::read> image [[texture(0)]],
         dz[z]=mix(sz[0],sz[1],t.y);
     }
     float3 value=clamp(hermite3(v[0],v[1],dz[0],dz[1],t.z),lo,hi);
-    out.write(float4(exp10(value),1),id);
+    out.write(float4(linear ? value : exp10(value),1),id);
 }

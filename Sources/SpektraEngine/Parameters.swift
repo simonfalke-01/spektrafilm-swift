@@ -4,6 +4,7 @@ import simd
 /// the Python names in camelCase, so the JSON the golden data records decodes directly
 /// (`JSONDecoder.KeyDecodingStrategy.convertFromSnakeCase`). Grows as stages are ported.
 public struct Parameters: Codable, Sendable, Equatable {
+    public var workflow = Workflow()
     public var camera = Camera()
     public var filmRender = FilmRender()
     public var enlarger = Enlarger()
@@ -139,8 +140,10 @@ extension Parameters {
         public var previewMaxSize = 640
         public var useEnlargerLut = false
         public var useScannerLut = false
+        public var useConvertLut = false
+        public var convertLutResolution = 33
         public var lutResolution = 17
-        public var useFastStats = false
+        public var useFastStats = true
         public var neutralPrintFiltersFromDatabase = true
     }
 
@@ -182,7 +185,11 @@ extension Parameters {
         public var base = BaseDensity()
         /// As ``FilmRender/developmentTime``, for a black-and-white print film.
         public var developmentTime: Double?
-        public var densityCurvesMorph = PrintCurvesMorph()
+        public var chemistry = PrintCurvesMorph()
+        public var densityCurvesMorph: PrintCurvesMorph {
+            get { chemistry }
+            set { chemistry = newValue }
+        }
         public var glare = Glare()
     }
 
@@ -201,7 +208,8 @@ extension Parameters {
     /// Spektrafilm's `PrintCurvesMorphParams`: coupled-gamma reshaping of the paper's fitted
     /// sub-layer curves (fast = lowest-threshold layer) plus developer exhaustion. Off by default.
     public struct PrintCurvesMorph: Codable, Sendable, Equatable {
-        public var active = false
+        public var developmentTime: Double?
+        public var active = true
         public var gammaFactor = 1.0
         public var gammaFactorFast = 1.0
         public var gammaFactorSlow = 1.0
@@ -266,12 +274,14 @@ extension Parameters {
 
 extension Parameters {
     public struct FilmRender: Codable, Sendable, Equatable {
+        public var convert = ConvertFilm()
         public var base = BaseDensity()
         /// The minutes a black-and-white film is developed for (`chemistry.development_time`, of
         /// Spektrafilm's `dev`): the nearest its profile was measured at, or without a time its
         /// standard one (``Profile/developed(minutes:)``). A colour film is developed one way.
         public var developmentTime: Double?
         /// Scales the film's contrast: the exposure axis of its density curves is divided by it.
+        public var chemistry = PrintCurvesMorph()
         public var densityCurveGamma = 1.0
         public var halation = Halation()
         public var dirCouplers = DirCouplers()
@@ -288,14 +298,21 @@ extension Parameters {
         public var particleAreaUm2 = 0.2
         /// Particle area scale per channel (C, M, Y layers) and per sub-layer (fast to slow).
         public var particleScale = [1.6, 1.6, 3.2]
-        public var particleScaleLayers = [2.0, 1.0, 0.5]
+        public var rmsGranularity = [6.0, 8.0, 10.0]
+        public var particleScaleSublayers = [1.0, 0.5, 0.25]
+        public var particleScaleLayers: [Double] {
+            get { particleScaleSublayers }
+            set { particleScaleSublayers = newValue }
+        }
+        public var multUsmSigma = 0.7
+        public var multUsmAmount = 1.5
         /// Density of fog, per channel.
         public var densityMin = [0.03, 0.03, 0.03]
         /// How evenly particles are spread, per channel: 1 is a perfect grid.
-        public var uniformity = [0.97, 0.99, 0.97]
+        public var uniformity = [0.97, 0.97, 0.97]
         /// Final Gaussian σ in pixels.
-        public var blur = 0.65
-        public var blurDyeCloudsUm = 1.0
+        public var blur = 0.89
+        public var blurDyeCloudsUm = 2.0
         /// Clumping: blur in µm, lognormal spread in nm.
         public var microStructure = [0.2, 30]
     }
@@ -365,6 +382,7 @@ extension Parameters {
             filmRender.dirCouplers.gammaInterlayerGToRb = g
             filmRender.dirCouplers.gammaInterlayerBToRg = b
         }
+        filmRender.grain.applyPreset(film)
         applyHalationPreset(film)
         switch film.info.stock {
         // The Negs infrared slides have steep reversal curves. Experimental's

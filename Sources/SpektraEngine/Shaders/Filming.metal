@@ -14,6 +14,8 @@ inline float decode_channel(float v, uint transfer, float gamma) {
         float threshold = alpha * spow(beta, 0.45f) - (alpha - 1.0f);
         return v < threshold ? v / 4.5f : spow((v + (alpha - 1.0f)) / alpha, 1.0f / 0.45f);
     }
+    case 5: return v <= 0.02740668f ? v / 10.44426855f : exp2(v / 0.07329248f - 7.0f) - 0.0075f;
+    case 6: return v < 0.181f ? (v - 0.125f) / 5.6f : pow(10.0f, (v - 0.598206f) / 0.241514f) - 0.00873f;
     case 4: return v < 16.0f * pow(16.0f, 1.8f / (1.0f - 1.8f)) ? v / 16.0f : spow(v, 1.8f);
     default: return v;
     }
@@ -163,4 +165,46 @@ kernel void lognormal_rgb(texture2d<float, access::write> output [[texture(0)]],
     float g = random.lognormal(mu_sigma.x, mu_sigma.y);
     float b = random.lognormal(mu_sigma.x, mu_sigma.y);
     output.write(float4(r, g, b, 1.0f), gid);
+}
+
+kernel void grain_sharpen(texture2d<float, access::read_write> density [[texture(0)]],
+                          texture2d<float, access::read> blur [[texture(1)]],
+                          device float3 *sums [[buffer(0)]], constant float &amount [[buffer(1)]],
+                          uint x [[thread_position_in_grid]]) {
+    float3 before = 0, after = 0;
+    for (uint y = 0; y < density.get_height(); y++) {
+        uint2 p = uint2(x, y);
+        float3 d = max(density.read(p).rgb, 0.0f);
+        float3 b = max(blur.read(p).rgb, 1e-6f);
+        float3 v = max(d, 1e-6f);
+        float3 out = select(float3(0), v * pow(v / b, float3(amount)), d > 0);
+        before += d;
+        after += out;
+        density.write(float4(out, 1), p);
+    }
+    sums[2*x+1] = before;
+    sums[2*x+2] = after;
+}
+
+kernel void grain_integral(device float3 *sums [[buffer(0)]], constant uint &width [[buffer(1)]]) {
+    float3 before = 0, after = 0;
+    for (uint x = 0; x < width; x++) {
+        before += sums[2*x+1];
+        after += sums[2*x+2];
+    }
+    sums[0] = select(float3(1), before / max(after, 1e-30f), after > 0);
+}
+
+kernel void grain_restore(texture2d<float, access::read_write> density [[texture(0)]],
+                          device const float3 *sums [[buffer(0)]], uint2 p [[thread_position_in_grid]]) {
+    density.write(float4(density.read(p).rgb * sums[0], 1), p);
+}
+
+kernel void transform_input(texture2d<float, access::read> input [[texture(0)]],
+                            texture2d<float, access::write> output [[texture(1)]],
+                            constant float3x3 &m [[buffer(0)]], constant uint &transfer [[buffer(1)]],
+                            constant float &gamma [[buffer(2)]], uint2 gid [[thread_position_in_grid]]) {
+    float3 v = input.read(gid).rgb;
+    for (int c=0; c<3; ++c) v[c] = decode_channel(v[c], transfer, gamma);
+    output.write(float4(m * v, 1), gid);
 }

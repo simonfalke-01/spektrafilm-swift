@@ -16,10 +16,17 @@ func enlargerLight(_ lamp: [Double], filters cc: SIMD3<Double>, dichroics: [SIMD
 /// the morph is active, reshaped by it. Python develops prints on these even with the morph off.
 func printCurves(_ model: ProfileData.DensityCurvesModel, logExposure: [Double],
                  morph: Parameters.PrintCurvesMorph, positive: Bool) -> [SIMD3<Double>] {
-    var curves = [SIMD3<Double>](repeating: .zero, count: logExposure.count)
+    fittedLayers(model, logExposure: logExposure, morph: morph, positive: positive).map { $0.reduce(.zero, +) }
+}
+
+func fittedLayers(_ model: ProfileData.DensityCurvesModel, logExposure: [Double],
+                  morph: Parameters.PrintCurvesMorph, positive: Bool) -> [[SIMD3<Double>]] {
+    let empty = Array(repeating: SIMD3<Double>.zero, count: model.centers[0].count)
+    var curves = Array(repeating: empty, count: logExposure.count)
     for channel in 0..<3 {
         var centers = model.centers[channel], sigmas = model.sigmas[channel]
         let amplitudes = model.amplitudes[channel]
+        let skew = model.modelType == .septic ? (model.alphas?[channel] ?? Array(repeating: 0, count: centers.count)) : nil
         var exhaustion = [Double](repeating: 0, count: centers.count)
         if morph.active {
             precondition([morph.gammaFactor, morph.gammaFactorFast, morph.gammaFactorSlow, morph.gammaFactorRed,
@@ -30,18 +37,22 @@ func printCurves(_ model: ProfileData.DensityCurvesModel, logExposure: [Double],
             let channelGamma = [morph.gammaFactorRed, morph.gammaFactorGreen, morph.gammaFactorBlue][channel]
             let fast = morph.gammaFactor * channelGamma * morph.gammaFactorFast
             let slow = morph.gammaFactor * channelGamma * morph.gammaFactorSlow
-            for (layer, gamma) in [(order[0], fast), (order[order.count / 2], slow), (order[order.count - 1], slow)] {
+            for layer in order {
+                let gamma = layer == order[0] ? fast : slow
                 sigmas[layer] = max(sigmas[layer] / gamma, 0.05)  // SIGMA_FLOOR
                 centers[layer] /= gamma
             }
             exhaustion = [Double](repeating: morph.developerExhaustion, count: centers.count)
             let offset = exhaustionCentreOffset(centers: centers, amplitudes: amplitudes, sigmas: sigmas,
-                                                exhaustion: exhaustion, positive: positive)
+                                                exhaustion: exhaustion, positive: positive, skew: skew)
             centers = centers.map { $0 + offset }
         }
         for (index, exposure) in logExposure.enumerated() {
-            curves[index][channel] = channelDensity(exposure, centers: centers, amplitudes: amplitudes,
-                                                    sigmas: sigmas, exhaustion: exhaustion, positive: positive)
+            for layer in centers.indices {
+                let z = (exposure - centers[layer]) / sigmas[layer]
+                let cdf = layerCDF(positive ? -z : z, skew: skew?[layer], exhaustion: exhaustion[layer])
+                curves[index][layer][channel] = amplitudes[layer] * cdf
+            }
         }
     }
     return curves
@@ -50,20 +61,27 @@ func printCurves(_ model: ProfileData.DensityCurvesModel, logExposure: [Double],
 /// `_evaluate_channel_density`: Σ_i A_i · CDF_i((x − μ_i)/σ_i), each CDF a normal blended toward
 /// the matched Gumbel-max by its exhaustion weight; z is negated for positive profiles.
 private func channelDensity(_ x: Double, centers: [Double], amplitudes: [Double], sigmas: [Double],
-                            exhaustion: [Double], positive: Bool) -> Double {
-    let gumbelLocation = -log(log(2.0)), gumbelWidth = 0.5 * log(2.0) * (2 * Double.pi).squareRoot()
+                            exhaustion: [Double], positive: Bool, skew: [Double]?) -> Double {
     var total = 0.0
     for layer in centers.indices {
-        var z = (x - centers[layer]) / sigmas[layer]
-        if positive { z = -z }
-        var cdf = normalCDF(z)
-        if exhaustion[layer] > 0 {
-            let gumbel = exp(-exp(-(z / gumbelWidth + gumbelLocation)))
-            cdf = (1 - exhaustion[layer]) * cdf + exhaustion[layer] * gumbel
-        }
-        total += amplitudes[layer] * cdf
+        let z = (x - centers[layer]) / sigmas[layer]
+        total += amplitudes[layer] * layerCDF(positive ? -z : z, skew: skew?[layer], exhaustion: exhaustion[layer])
     }
     return total
+}
+
+private func layerCDF(_ z: Double, skew: Double?, exhaustion: Double) -> Double {
+    let cdf: Double
+    if let skew {
+        let u = min(max(z / 5.8013 + 0.5, 0), 1)
+        let v = min(max(u + skew * u * (1 - u) * pow(2 * u - 1, 2), 0), 1)
+        cdf = v * v * v * v * (35 + v * (-84 + v * (70 - 20 * v)))
+    } else {
+        cdf = normalCDF(z)
+    }
+    guard exhaustion > 0 else { return cdf }
+    let location = -log(log(2.0)), width = 0.5 * log(2.0) * (2 * Double.pi).squareRoot()
+    return (1 - exhaustion) * cdf + exhaustion * exp(-exp(-(z / width + location)))
 }
 
 /// `_developer_exhaustion_center_offset`: the common centre shift that keeps the density at zero
@@ -71,13 +89,13 @@ private func channelDensity(_ x: Double, centers: [Double], amplitudes: [Double]
 /// doubling ±0.25 up to 12 times and refines with brentq (xtol 1e-10); this bisects the same
 /// bracket to full precision (no root finder in the standard library or Accelerate).
 private func exhaustionCentreOffset(centers: [Double], amplitudes: [Double], sigmas: [Double],
-                                    exhaustion: [Double], positive: Bool) -> Double {
+                                    exhaustion: [Double], positive: Bool, skew: [Double]?) -> Double {
     guard exhaustion.contains(where: { abs($0) > 1e-8 }) else { return 0 }  // np.allclose(·, 0)
     let target = channelDensity(0, centers: centers, amplitudes: amplitudes, sigmas: sigmas,
-                                exhaustion: exhaustion.map { _ in 0 }, positive: positive)
+                                exhaustion: exhaustion.map { _ in 0 }, positive: positive, skew: skew)
     func residual(_ offset: Double) -> Double {
         channelDensity(0, centers: centers.map { $0 + offset }, amplitudes: amplitudes, sigmas: sigmas,
-                       exhaustion: exhaustion, positive: positive) - target
+                       exhaustion: exhaustion, positive: positive, skew: skew) - target
     }
     if abs(residual(0)) <= 1e-12 { return 0 }
     var (low, high) = (-0.25, 0.25)

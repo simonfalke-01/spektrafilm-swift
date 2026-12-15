@@ -79,9 +79,10 @@ public struct Simulation {
         guard let inputColourSpace = tables.colourSpaces[parameters.io.inputColorSpace] else {
             throw UnknownColourSpace(name: parameters.io.inputColorSpace)
         }
-        let untunedFilm = film.developed(minutes: parameters.filmRender.developmentTime)
+        let untunedFilm = film.developed(minutes: parameters.filmRender.chemistry.developmentTime ?? parameters.filmRender.developmentTime)
+            .applyingChemistry(parameters.filmRender.chemistry)
         let film = untunedFilm.tuningBase(parameters.filmRender.base, wavelengths: tables.wavelengths)
-        let print = print.developed(minutes: parameters.printRender.developmentTime)
+        let print = print.developed(minutes: parameters.printRender.chemistry.developmentTime ?? parameters.printRender.developmentTime)
             .tuningBase(parameters.printRender.base, wavelengths: tables.wavelengths)
         self.parameters = parameters
         self.film = film
@@ -195,10 +196,14 @@ public struct Simulation {
         guard let outputSpace = tables.colourSpaces[parameters.io.outputColorSpace] else {
             throw UnknownColourSpace(name: parameters.io.outputColorSpace)
         }
-        let scanLight = try tables.illuminant(scanned.info.viewingIlluminant)
+        let scanLamp = parameters.workflow.convert && parameters.io.scanFilm
+            ? parameters.filmRender.convert.scanIlluminant : scanned.info.viewingIlluminant
+        let scanLight = try tables.illuminant(scanLamp)
         let normalization = zip(scanLight, tables.cmfs).reduce(0) { $0 + $1.0 * $1.1.y }
-        let scanBands = validBands(scanned)
-        scanDyeBands = scanBands.map { SIMD4(SIMD3<Float>(scanned.data.channelDensity[$0]), Float(scanned.data.baseDensity[$0])) }
+        let scanBands = parameters.workflow.withoutBase
+            ? scanned.data.channelDensity.indices.filter { scanned.data.channelDensity[$0].sum().isFinite }
+            : validBands(scanned)
+        scanDyeBands = scanBands.map { SIMD4(SIMD3<Float>(scanned.data.channelDensity[$0]), parameters.workflow.withoutBase ? 0 : Float(scanned.data.baseDensity[$0])) }
         scanCMFBands = scanBands.map { SIMD4(SIMD3<Float>(scanLight[$0] * tables.cmfs[$0] / normalization), 0) }
         scanWhite = zip(scanLight, tables.cmfs).reduce(SIMD3<Double>.zero) { $0 + $1.0 * $1.1 } / normalization
         outputColourSpace = outputSpace
@@ -337,7 +342,7 @@ public struct Simulation {
         let couplers = parameters.filmRender.dirCouplers
         guard couplers.active else { return density }
 
-        let correction = intermediate(width: width, height: height)
+        let correction = gpu.makeTexture(width: width, height: height)
         var matrix = simd_float3x3(inhibition.matrix.transpose)
         var maximum = SIMD3<Float>(inhibition.maximum)
         var k = SIMD3<Float>(inhibition.k)
@@ -354,7 +359,7 @@ public struct Simulation {
         if couplers.diffusionSizeUm > 0 {
             // The diffused correction, its Gaussian core and exponential tail blended, replaces it.
             let pixelSizeUm = pixelSizeUm(of: logExposure)
-            let (core, tail) = (intermediate(width: width, height: height), intermediate(width: width, height: height))
+            let (core, tail) = (gpu.makeTexture(like: correction), gpu.makeTexture(like: correction))
             gpu.encodeGaussianBlur(on: encoder, input: correction, output: core,
                                    sigma: SIMD3(repeating: couplers.diffusionSizeUm / pixelSizeUm))
             gpu.encodeExponentialBlur(on: encoder, input: correction, output: tail,
@@ -391,7 +396,9 @@ extension Simulation {
         }
         let total = layerMaxima.reduce(SIMD3<Double>.zero, +)
         let fog = SIMD3(grain.densityMin)
-        let particleArea = grain.particleAreaUm2 * SIMD3(grain.particleScale)
+        let particleArea = grain.sublayersActive
+            ? grain.particleAreas(layers: layers, maxima: layerMaxima)
+            : grain.particleAreaUm2 * SIMD3(grain.particleScale)
         // interp_density_cmy_layers: positives interpolate on −density.
         var source = density
         var axis = filmCurves
@@ -413,7 +420,7 @@ extension Simulation {
             let scale = grain.sublayersActive ? grain.particleScaleLayers[layer] : Double(count)
             var layerFog = SIMD3<Float>(share * fog)
             var layerMax = SIMD3<Float>(maximum + share * fog)
-            let particleCount = pixelSizeUm * pixelSizeUm * share / (particleArea * scale)
+            let particleCount = pixelSizeUm * pixelSizeUm * share / pointwiseMax(particleArea * scale, SIMD3(repeating: 1e-12))
             var particles = SIMD3<Float>(particleCount)
             var uniformity = SIMD3<Float>(SIMD3(grain.uniformity))
             var (seed, index) = (Self.seed, UInt32(layer))
@@ -466,11 +473,13 @@ extension Simulation {
             }
             gpu.encodeMultiply(on: encoder, a: sum, b: clumping, output: sum)
         }
-        gpu.encodeMatrix(on: encoder, input: sum, output: sum,
-                         rows: [SIMD3(1, 0, 0), SIMD3(0, 1, 0), SIMD3(0, 0, 1)], offset: -fog)
-        if grain.blur > (grain.sublayersActive ? 0 : 0.4) {
+        if grain.blur > 0 {
             gpu.encodeGaussianBlur(on: encoder, input: sum, output: sum, sigma: SIMD3(repeating: grain.blur))
         }
+        gpu.sharpenGrain(sum, sigma: grain.multUsmSigma, amount: grain.multUsmAmount, on: encoder)
+        let rows: [SIMD3<Double>] = film.info.channelModel == .blackAndWhite
+            ? Array(repeating: SIMD3(1, 0, 0), count: 3) : [SIMD3(1, 0, 0), SIMD3(0, 1, 0), SIMD3(0, 0, 1)]
+        gpu.encodeMatrix(on: encoder, input: sum, output: sum, rows: rows, offset: -fog)
         return sum
     }
 
@@ -670,6 +679,7 @@ extension Simulation {
         // and itself is the identity up to rounding, so left out.
         var matrix = simd_float3x3(simd_double3x3(rows: outputColourSpace.xyzToRGB)
                                    * simd_double3x3(rows: outputColourSpace.rgbToXYZ))
+        if parameters.workflow.passthrough { matrix = matrix_identity_float3x3 }
         var transfer = outputColourSpace.transferIndex
         var gamma = Float(1 / (outputColourSpace.gamma ?? 1))
         gpu.encode("encode_rgb", on: encoder, textures: [rgb, rgb], grid: rgb.size) {
