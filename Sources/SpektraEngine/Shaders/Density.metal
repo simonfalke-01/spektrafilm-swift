@@ -12,21 +12,17 @@ kernel void density_lookup(texture2d<float,access::read> image [[texture(0)]],
     float3 p = clamp((image.read(id).rgb-low)*scale,0.f,float(n-1));
     uint3 base = min(uint3(p),uint3(n-2));
     float3 t = p-float3(base);
-    float3 v[2], dz[2], lo=INFINITY, hi=-INFINITY;
-    for (uint z=0;z<2;z++) {
-        float3 u[2], sy[2], sz[2];
-        for (uint y=0;y<2;y++) {
-            uint j=(base.x*n+base.y+y)*n+base.z+z;
-            DensityNode a=nodes[j], b=nodes[j+n*n];
-            u[y]=hermite3(a.value,b.value,a.dx,b.dx,t.x);
-            sy[y]=mix(a.dy,b.dy,t.x);
-            sz[y]=mix(a.dz,b.dz,t.x);
-            lo=min(lo,min(a.value,b.value));
-            hi=max(hi,max(a.value,b.value));
-        }
-        v[z]=hermite3(u[0],u[1],sy[0],sy[1],t.y);
-        dz[z]=mix(sz[0],sz[1],t.y);
-    }
-    float3 value=clamp(hermite3(v[0],v[1],dz[0],dz[1],t.z),lo,hi);
-    out.write(float4(linear ? value : exp10(value),1),id);
+    // Sort fractional coordinates to select one of the six tetrahedra.
+    uint3 axis = uint3(0,1,2);
+    if (t[axis.x] < t[axis.y]) axis.xy = axis.yx;
+    if (t[axis.y] < t[axis.z]) axis.yz = axis.zy;
+    if (t[axis.x] < t[axis.y]) axis.xy = axis.yx;
+    uint3 step = uint3(n*n,n,1);
+    uint a = base.x*n*n + base.y*n + base.z;
+    uint b = a + step[axis.x], c = b + step[axis.y], d = c + step[axis.z];
+    float3 value = nodes[a].value * (1-t[axis.x])
+                 + nodes[b].value * (t[axis.x]-t[axis.y])
+                 + nodes[c].value * (t[axis.y]-t[axis.z])
+                 + nodes[d].value * t[axis.z];
+    out.write(float4(linear ? value : exp10(value), 1), id);
 }
