@@ -2,29 +2,66 @@ import Foundation
 import Metal
 import simd
 
-extension Parameters.Grain {
-    private struct Preset: Decodable {
-        let rmsGranularity, uniformity, densityMin, particleScaleSublayers: [Double]
+/// The per-stock presets of Spektrafilm's `data/presets/*.toml` (with Negs' tables for its stocks),
+/// as `tools/negs_stocks.py` writes them: a `defaults.<color|bw>.<positive|negative>` table per film
+/// class (couplers: plus `cine.<daylight|tungsten>` under colour negatives) and a table per stock.
+struct StockPresets: Sendable {
+    typealias Table = [String: [Double]]
+    private let stocks: [String: Table]
+    /// By "<color|bw>.<positive|negative>", and "color.negative.cine.<daylight|tungsten>".
+    private let classes: [String: Table]
+
+    static let grain = StockPresets(file: "grain_presets.json")
+    static let couplers = StockPresets(file: "coupler_presets.json")
+
+    private init(file: String) {
+        let url = resources.appending(component: file)
+        var all = try! JSONSerialization.jsonObject(with: Data(contentsOf: url)) as! [String: Any]
+        let defaults = all.removeValue(forKey: "defaults") as? [String: Any] ?? [:]
+        func table(_ value: Any?) -> Table {
+            (value as? [String: Any] ?? [:]).compactMapValues { ($0 as? [NSNumber])?.map(\.doubleValue) }
+        }
+        stocks = all.mapValues(table)
+        var classes: [String: Table] = [:]
+        func walk(_ object: [String: Any], _ path: String) {
+            let leaf = table(object)
+            if !leaf.isEmpty { classes[path] = leaf }
+            for (key, value) in object { if let child = value as? [String: Any] { walk(child, path.isEmpty ? key : "\(path).\(key)") } }
+        }
+        walk(defaults, "")
+        self.classes = classes
     }
 
-    private static let presets: [String: Preset] = {
-        let decoder = JSONDecoder()
-        decoder.keyDecodingStrategy = .convertFromSnakeCase
-        let url = resources.appending(component: "grain_presets.json")
-        return try! decoder.decode([String: Preset].self, from: Data(contentsOf: url))
-    }()
+    func stock(_ stock: String) -> Table? { stocks[stock] }
 
+    /// `params_builder`'s class defaults for this film: by channel model and polarity, and for a
+    /// colour cine negative the daylight or tungsten table (by its reference illuminant) on top.
+    func defaults(for film: Profile) -> Table {
+        let path = "\(film.info.channelModel == .blackAndWhite ? "bw" : "color").\(film.info.type == .positive ? "positive" : "negative")"
+        var result = classes[path] ?? [:]
+        if path == "color.negative", film.info.use == .cine {
+            let branch = film.info.referenceIlluminant.uppercased().hasPrefix("T") ? "tungsten" : "daylight"
+            result.merge(classes["\(path).cine.\(branch)"] ?? [:]) { $1 }
+        }
+        return result
+    }
+}
+
+extension Parameters.Grain {
+    /// `_apply_grain_preset`: for a stock with a preset, its class defaults overridden by the preset.
+    /// A value set away from the schema default (an override) is kept.
     mutating func applyPreset(_ profile: Profile) {
-        guard let preset = Self.presets[profile.info.stock] else { return }
+        guard let preset = StockPresets.grain.stock(profile.info.stock) else { return }
+        let values = StockPresets.grain.defaults(for: profile).merging(preset) { $1 }
         let initial = Self()
         func channels(_ values: [Double]) -> [Double] {
             values.count == 1 ? Array(repeating: values[0], count: 3) : values
         }
-        if rmsGranularity == initial.rmsGranularity { rmsGranularity = channels(preset.rmsGranularity) }
-        if uniformity == initial.uniformity { uniformity = channels(preset.uniformity) }
-        if densityMin == initial.densityMin { densityMin = channels(preset.densityMin) }
-        if particleScaleSublayers == initial.particleScaleSublayers {
-            particleScaleSublayers = preset.particleScaleSublayers
+        if let v = values["rms_granularity"], rmsGranularity == initial.rmsGranularity { rmsGranularity = channels(v) }
+        if let v = values["uniformity"], uniformity == initial.uniformity { uniformity = channels(v) }
+        if let v = values["density_min"], densityMin == initial.densityMin { densityMin = channels(v) }
+        if let v = values["particle_scale_sublayers"], particleScaleSublayers == initial.particleScaleSublayers {
+            particleScaleSublayers = v
         }
     }
 

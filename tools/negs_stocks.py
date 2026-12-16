@@ -15,6 +15,10 @@ Bundled data (Sources/SpektraEngine/Resources/, committed; provenance and licenc
   from manufacturer datasheets with Spektrafilm's method. With --negs they're copied from that checkout,
   which must be at the commit; without, the bundled ones are checked against their SHA-256.
 - FOTUFILM_LICENSE.txt: Negs' data/FOTUFILM_LICENSE.txt, unchanged (with --negs; checked either way).
+- grain_presets.json and coupler_presets.json: Negs' data/presets/grain.toml and couplers.toml as JSON
+  (with --negs; checked either way). Each is upstream experimental's (28bf883) with Negs' per-stock
+  tables for its stocks added; the engine applies them as params_builder's `_apply_grain_preset` and
+  `_apply_couplers_preset` do.
 - neutral_print_filters.json: an entry for every pair of a film and a paper where either is one of these
   stocks and the file has none. Existing entries stay byte for byte; one that's there with another value
   stops the script. Negs' own entries are not used: they were solved on Spektrafilm's `dev` runtime and
@@ -35,12 +39,14 @@ import argparse
 import hashlib
 import json
 import subprocess
+import tomllib
 from pathlib import Path
 
 REPOSITORY = Path(__file__).resolve().parent.parent
 RESOURCES = REPOSITORY / "Sources/SpektraEngine/Resources"
 DATA = json.loads((Path(__file__).resolve().parent / "negs_stocks.json").read_text())
 CONVENTION = [0.0, 50.0, 50.0]
+PRESETS = {"presets/grain.toml": "grain_presets.json", "presets/couplers.toml": "coupler_presets.json"}
 
 
 def sha256(path: Path) -> str:
@@ -56,6 +62,15 @@ def copy_from_negs(negs: Path, resources: Path):
         (resources / "profiles" / f"{stock}.json").write_bytes((negs / "data/profiles" / f"{stock}.json").read_bytes())
     for name in DATA["files"]:
         (resources / name).write_bytes((negs / "data" / name).read_bytes())
+    for name, digest in DATA["presets"].items():
+        source = (negs / "data" / name).read_bytes()
+        if hashlib.sha256(source).hexdigest() != digest:
+            raise SystemExit(f"{name} isn't Negs' at {DATA['negsCommit']}")
+        (resources / PRESETS[name]).write_text(presets_json(source))
+
+
+def presets_json(toml: bytes) -> str:
+    return json.dumps(tomllib.loads(toml.decode()), indent=1, sort_keys=True)
 
 
 def check(resources: Path):
@@ -65,6 +80,9 @@ def check(resources: Path):
     for name, digest in DATA["files"].items():
         if sha256(resources / name) != digest:
             raise SystemExit(f"{name} isn't Negs' at {DATA['negsCommit']}")
+    for name in DATA["presets"]:
+        if not (resources / PRESETS[name]).exists():
+            raise SystemExit(f"{PRESETS[name]} is missing: run with --negs")
 
 
 def entries(resources: Path, illuminants: list[str]):

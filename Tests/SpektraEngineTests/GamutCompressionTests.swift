@@ -60,18 +60,27 @@ func outputCompressionMatchesPython(space: String) throws {
     }
 }
 
-/// The scanned RGB of every golden case through its run's output gamut compression.
+/// The run's output gamut compression spec with the cam16ucs algorithm (experimental's runtime
+/// default is oklch; golden.py writes the scans through both, `rgb_compressed_cam16ucs` for this).
+private func cam16ucsSpec(_ golden: GoldenCase) -> Parameters.OutputGamutCompressSpec {
+    var spec = golden.params.io.outputGamutCompress
+    spec.algorithm = "cam16ucs"
+    return spec
+}
+
+/// The scanned RGB of every golden case through its run's output gamut compression knees, cam16ucs.
 @Test(.tags(.parity), arguments: goldenCases)
 func outputCompressionMatchesPythonOnScans(caseName: String) throws {
     let golden = try GoldenCase(caseName)
     let tables = try Tables.load()
-    let compression = OutputGamutCompression(spec: golden.params.io.outputGamutCompress,
+    let compression = OutputGamutCompression(spec: cam16ucsSpec(golden),
                                              space: tables.colourSpaces[golden.params.io.outputColorSpace]!,
                                              cat16: tables.chromaticAdaptation["CAT16"]!)
     let x = try SpektraEngineTests.golden(caseName, "rgb_uncompressed").values.map(Double.init)
     let result = stride(from: 0, to: x.count, by: 3)
         .flatMap { compression.compress(SIMD3(x[$0], x[$0 + 1], x[$0 + 2])).scalars }
-    let difference = Difference(result, try SpektraEngineTests.golden(caseName, "rgb_compressed").values, floor: 1e-3)
+    let difference = Difference(result, try SpektraEngineTests.golden(caseName, "rgb_compressed_cam16ucs").values,
+                                floor: 1e-3)
     expectParity(difference.maxRelative, below: 1e-6, "output compression max rel", case: caseName)
 }
 
@@ -109,18 +118,29 @@ func outputCompressionKernelMatchesPython(space: String) throws {
     }
 }
 
-/// The kernel on every golden case's scanned RGB.
+/// The kernel on every golden case's scanned RGB: cam16ucs, and the run's own algorithm (oklch, the
+/// runtime default since experimental) when it is another.
 @Test(.tags(.parity), arguments: goldenCases)
 func outputCompressionKernelMatchesPythonOnScans(caseName: String) throws {
     let golden = try GoldenCase(caseName)
     let tables = try Tables.load()
-    let compression = OutputGamutCompression(spec: golden.params.io.outputGamutCompress,
+    let gpu = try GPU()
+    let compression = OutputGamutCompression(spec: cam16ucsSpec(golden),
                                              space: tables.colourSpaces[golden.params.io.outputColorSpace]!,
                                              cat16: tables.chromaticAdaptation["CAT16"]!)
-    let result = try compressOnGPU(try SpektraEngineTests.golden(caseName, "rgb_uncompressed"), with: compression,
-                                   gpu: try GPU())
-    let difference = Difference(result, try SpektraEngineTests.golden(caseName, "rgb_compressed").values, floor: 1)
+    let uncompressed = try SpektraEngineTests.golden(caseName, "rgb_uncompressed")
+    let result = try compressOnGPU(uncompressed, with: compression, gpu: gpu)
+    let difference = Difference(result, try SpektraEngineTests.golden(caseName, "rgb_compressed_cam16ucs").values, floor: 1)
     expectParity(difference.maxAbsolute, below: 1e-5, "compress_cam16ucs max abs", case: caseName)
+
+    let algorithm = golden.params.io.outputGamutCompress.algorithm
+    guard algorithm != "cam16ucs" && algorithm != "off" else { return }
+    let simulation = try Simulation(parameters: golden.params, film: Profile.load(golden.film), print: golden.printProfile(),
+                                    gpu: gpu, tables: tables)
+    let rgb = gpu.upload(rgb: uncompressed.values, width: uncompressed.shape[1], height: uncompressed.shape[0])
+    try gpu.run { simulation.alternate!.encode(simulation, rgb, $0) }
+    let run = Difference(gpu.download(rgb), try SpektraEngineTests.golden(caseName, "rgb_compressed").values, floor: 1)
+    expectParity(run.maxAbsolute, below: 1e-5, "compress_\(algorithm) max abs", case: caseName)
 }
 
 private func compressOnGPU(_ array: NPYArray, with compression: OutputGamutCompression, gpu: GPU) throws -> [Float] {

@@ -84,16 +84,4 @@ with out.open("a") as f:
         values = _tuned_base_density(base, p, is_film=film)[[12, 21, 38, 49, 59]]
         print("let", "filmBaseProbe" if film else "printBaseProbe", "=", values.tolist(), file=f)
 
-# Resolve the class defaults exactly as params_builder does, only for listed stocks.
-from spektrafilm.data.presets_loader import read_grain_presets
-
-grain = read_grain_presets()
-defaults = grain.pop("defaults")
-resolved = {}
-for stock, values in grain.items():
-    path = resources / f"profiles/{stock}.json"
-    if path.exists():
-        info = json.loads(path.read_text())["info"]
-        selected = {**defaults[info.get("channel_model", "color")][info["type"]], **values}
-        resolved[stock] = {k: [x for x in v if x is not None] for k, v in selected.items()}
-(resources / "grain_presets.json").write_text(json.dumps(resolved, indent=2))
+# grain_presets.json and coupler_presets.json come from Negs' presets (tools/negs_stocks.py).

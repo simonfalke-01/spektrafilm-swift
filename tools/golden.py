@@ -1,13 +1,15 @@
 """Generate golden reference data from Python Spektrafilm for the Swift parity tests.
 
-Run with the interpreter of the pinned Spektrafilm install:
+Run with the interpreter of the pinned Spektrafilm install (upstream's `experimental` branch):
 
-    uv tool install "spektrafilm @ git+https://github.com/andreavolpato/spektrafilm@3bb2c2d2801ff68b92019cf1dbcbb133d60832bc"
+    uv tool install "spektrafilm @ git+https://github.com/andreavolpato/spektrafilm@28bf883e1672e884307edc75852549376e13644e"
     ~/.local/share/uv/tools/spektrafilm/bin/python tools/golden.py
 
-Writes golden/<case>/ (gitignored) and golden/manifest.json (committed; sha256 of every file, so a
-regeneration that changes anything shows up in `git diff`). With `--out <folder>` it writes there
-instead and runs on any Spektrafilm commit (tools/check-upstream.sh).
+or, from an install that isn't from git (an editable checkout, a `git archive`), with `--out` and
+`--commit 28bf883e1672e884307edc75852549376e13644e` (recorded in the manifest).
+
+Writes the fixture directories and a manifest with each file's SHA-256 under the gitignored
+golden/ directory. Use `--out <folder>` to write elsewhere.
 
 Inputs
 - chart: 256x384 linear ProPhoto RGB (the default input space, no CCTF decoding). Rows 0-63 a grey
@@ -20,17 +22,26 @@ Regimes (stochastic effects are always off: no grain, no glare)
 - chart runs with debug.lut_mode=True: a pure per-pixel transform (no spatial effects, no
   auto-exposure, no highlight boost, no scanner corrections). Target for the per-pixel kernels.
 - photo runs with the default settings: spatial effects (halation, DIR diffusion, unsharp mask) and
-  centre-weighted auto-exposure on. Target for the spatial stages and the end-to-end check.
+  centre-weighted auto-exposure on. Target for the spatial stages and the end-to-end check. The
+  auto-exposure meters the film raw (FilmingStage._auto_exposure: the full frame's small preview
+  through the film's tc LUT, the mean of its channels, brought to raw 1) and scales the raw in
+  filming.expose, so rgb_pre is the input as it is (no crop, no upscale).
 - preview (Portra 400 -> Portra Endura only) is photo with settings.preview_mode=True, what the GUI's
   preview runs (simulate_preview: the photo is under preview_max_size, so it isn't resized).
 - diffusion (Portra 400 -> Portra Endura only) is photo with the diffusion filters on: Black Pro-Mist
   1/2 on the camera with halo warmth +0.3, CineBloom 1/4 on the enlarger with warmth -0.4 (its
   kernel radius capped at half the image).
 
-Pairs: Portra 400 -> Portra Endura, Vision3 500T -> 2383, and scanned directly (scan_film): Velvia 100
+Pairs: Portra 400 -> Portra Endura, Vision3 500T -> 2383, and scanned directly (workflow route
+"input > film > scan"; the printed ones "input > film > print > scan"): Velvia 100
 (a slide) and Portra 400 (the negative itself). On the chart only (and the QA oracle when printed),
 every other film on its own target print, the other slides scanned, and Portra 400 on every other
 paper (CHART_PAIRS), so each film and paper is checked end to end.
+
+The black-and-white cases use the same experimental pipeline. They cover Double-X on Kodak 2302
+at standard and alternate developments (requests for 8 and 2.5 minutes), Double-X on Portra Endura,
+direct scans of Double-X and Tri-X Reversal, Portra 400 on Kodak 2302, and a photograph on
+Double-X and Kodak 2302. One-layer taps keep their single channel.
 
 primitives/ holds per-pixel kernel cases on 64x64x3 float32 inputs, with references computed in
 float64 by the Python functions themselves from those same float32 inputs (so only the kernel's
@@ -48,7 +59,7 @@ enlarger light at the digested neutral filters (`enlarger_<film>`), with M +12 /
 Portra chart re-run with print exposure 1.3, exposure compensation +0.7 EV balanced at the
 enlarger, and a 0.3 preflash with M +5 / Y -3 (`print_variant_cmy_film`, `print_variant_log_e_print`);
 and each paper's print curves from its fitted model, plain (`print_curves_<paper>`) and with every
-morph control moved, developer exhaustion 0.4 included (`print_curves_morphed_<paper>`); and CAM16-UCS
+chemistry control moved, developer exhaustion 0.4 included (`print_curves_morphed_<paper>`); and CAM16-UCS
 as the output gamut compression calls it (L_A 64, Y_b 20, Average surround, the output space's white
 at Y = 1), around the sRGB and ProPhoto RGB whites: forward on XYZ of random linear RGB in
 [-0.25, 1.5] with a row in [-1, 3] and black, white and 1e-6 grey first (`cam16ucs_xyz_<space>` ->
@@ -57,17 +68,19 @@ to 130 and |a'|, |b'| up to 100 (`cam16ucs_inverse_jab_<space>` -> `cam16ucs_inv
 the cam16ucs output gamut compression for the same two spaces: its C_max(J', h') table
 (`cmax_cam16ucs_<space>`, 64x720) and random linear RGB in [-0.3, 1.6] with black, white, 2x white,
 1e-6 grey, the primaries and an out-of-gamut red first (`output_compress_x_<space>`), compressed with
-the default spec (`output_compress_out_<space>`) and with knee (0.2, 1.1, 4) and no lightness
-compression (`output_compress_variant_out_<space>`); and print glare with the default parameters
+the default knees and algorithm "cam16ucs" (`output_compress_out_<space>`; the runtime's default
+algorithm is now "oklch") and with knee (0.2, 1.1, 4) and no lightness compression
+(`output_compress_variant_out_<space>`); and print glare with the default parameters
 on a 512x512 frame, blurred (`glare_amount`) and not (`glare_amount_unblurred`), drawn with NumPy's
 generator seeded 20260515 in place of numba's; and grain's particle model (`apply_grain` with the
-dye-cloud blur, micro-structure and final blur off) at 5 um pixels on 8 uniform density patches of
+dye-cloud blur, micro-structure, final blur and multiplicative unsharp mask off) at 5 um pixels on
+8 uniform density patches of
 128x128 (2 % to 98 % of each channel's maximum) for Portra 400 and Velvia 100 (`grain_x_<film>`,
 `grain_out_<film>`), drawn with Python's own fixed seeds; and grain complete with the default
 parameters: 4 uniform patches of 256x256 at 10/35/60/90 % at 5 um for both films
 (`grain_full_x/out_<film>`), for Portra a 512x512 field at 50 % (`grain_field_x/out_<film>`, for
 the power spectrum) and a 256x256 one at 0.4 um pixels where the micro-structure is on
-(`grain_micro_x/out_<film>`), its lognormal draws from NumPy's generator seeded 20260515; and the
+(`grain_micro_x/out_<film>`), its clumping draws from NumPy's global generator seeded 20260515; and the
 diffusion filter (`apply_diffusion_filter_um`) on a 192x256 dim random field with bright dots and a
 bright bar (`diffusion_x`, its own generator seeded 20260515, so the cases above stay as they were),
 once per family (`diffusion_<family>_out`): Glimmerglass at strength 0.05 (under the table's first
@@ -76,7 +89,8 @@ stop) at 60 um, where the radius stays under the cap and the core is under a pix
 scale 1.5 at 20 um; CineBloom 2 with warmth -0.6 at 40 um.
 
 qa-<film>-<paper>/ holds the LUT creator's QA oracle (spektrafilm_lut_creator.qa.reference, the 50k
-random sRGB samples of seed 20260515 through the pipeline in lut_mode, linear in and out) for each
+random sRGB samples of seed 20260515 through the pipeline in lut_mode, linear in and out, with the
+params bake.bake_params makes: the default BundleSpec's cam16ucs output gamut compression) for each
 printed pair: the linear input samples after its input gain (samples.npy, 200x250x3), the oracle's output as XYZ the way
 its ΔE2000 metric reads it (reference_xyz.npy: encoded, clipped to [0, 1], decoded, to XYZ) and
 params.json.
@@ -84,13 +98,16 @@ params.json.
 Each case directory holds one float32 .npy per pipeline tap that exists for it (rgb_in, rgb_pre,
 log_e_film, cmy_film, [log_e_print, cmy_print,] rgb_out), the filming tc LUT the run used
 (tc_lut.npy, 192x192x3), the film density from the run's log_e_film without DIR couplers
-(cmy_film_no_couplers.npy, develop_simple on the normalised curves), the scanned RGB before output
+(cmy_film_no_couplers.npy, develop_simple on the run's normalised curves: refreshed from the fitted
+model with the film chemistry baked in, as SimulationPipeline does), the scanned RGB before output
 gamut compression, blur, unsharp mask and encoding (rgb_uncompressed.npy, the scanning stage's
 _density_to_rgb with compression off), that RGB through the run's output gamut compression
-(rgb_compressed.npy, from its float32 values), for the Portra chart also the scan of its float32
+(rgb_compressed.npy, from its float32 values; oklch, the runtime's default) and through the same spec
+with algorithm "cam16ucs" (rgb_compressed_cam16ucs.npy), for the Portra chart also the scan of its float32
 cmy_print into each other output space (rgb_out_<space>.npy, spaces as file names: DCI-P3,
 Display_P3, Adobe_RGB_1998, ITU-R_BT.2020, ProPhoto_RGB, ACES2065-1), and params.json: the digested parameters (profiles by stock name only),
-pixel_size_um, the measured auto-exposure EV and the tap list.
+pixel_size_um, the measured auto-exposure EV (raw-domain: the scale filming.expose applies) and the
+tap list.
 
 raw/patches.dng is not Python's output but an input for the RAW import test: a 512x256 RGGB Bayer
 DNG whose camera RGB is linear sRGB (ColorMatrix1 = XYZ -> sRGB, D65), as-shot neutral 1, black 0,
@@ -114,16 +131,16 @@ import skimage.data
 import tifffile
 
 from spektrafilm import digest_params, init_params
+from spektrafilm_lut_creator import bake
 from spektrafilm_lut_creator.bundles import Bundle, BundleSpec
 from spektrafilm_lut_creator.color_spaces import to_xyz_qa
 from spektrafilm_lut_creator.qa import reference as qa_reference
 from spektrafilm.model.develop import develop_simple
-from spektrafilm.profiles.io import load_profile
+from spektrafilm.data.profiles_loader import load_profile
 from spektrafilm.model.illuminants import standard_illuminant
 from spektrafilm.runtime.pipeline import SimulationPipeline
 from spektrafilm.runtime.services import EnlargerService
 from spektrafilm.model import glare as glare_module
-from spektrafilm.model import grain as grain_module
 from spektrafilm.model.diffusion import apply_diffusion_filter_um, apply_halation_um
 from spektrafilm.model.grain import apply_grain
 from spektrafilm.runtime.params_schema import DiffusionFilterParams, GlareParams, GrainParams
@@ -132,7 +149,8 @@ from spektrafilm.utils.numba_boost_hightlights import boost_highlights
 from spektrafilm.utils.fast_gaussian_filter import fast_exponential_filter, fast_gaussian_filter
 from spektrafilm.utils.fast_interp import fast_interp
 from spektrafilm.utils.gamut_compression import OutputGamutCompressSpec, compress_rgb
-from spektrafilm.utils.morph_curves import PrintCurvesMorphParams, apply_print_curves_morph
+from spektrafilm.model.color_filters import color_filter_transmittance
+from spektrafilm.utils.morph_curves import PrintChemistryParams, apply_print_curves_morph
 from matplotlib.path import Path as MplPath
 from spektrafilm.utils.gamut_compression import (
     _CAM16UCS_L_A,
@@ -143,11 +161,11 @@ from spektrafilm.utils.gamut_compression import (
     spectral_locus_xy,
 )
 from spektrafilm.utils.spectral_upsampling import _illuminant_to_xy, _quad2tri, compute_hanatos2025_tc_lut
-from spektrafilm.utils.autoexposure import measure_autoexposure_ev
+from spektrafilm.utils.autoexposure import measure_raw_autoexposure_ev
 
-# Spektrafilm isn't on PyPI and its version string doesn't move with `main`, so the reference is the
-# git commit it was installed from.
-REFERENCE_COMMIT = "3bb2c2d2801ff68b92019cf1dbcbb133d60832bc"
+# Spektrafilm isn't on PyPI and its version string doesn't move with its branches, so the reference
+# is the git commit it was installed from: upstream's `experimental` at 28bf883.
+REFERENCE_COMMIT = "28bf883e1672e884307edc75852549376e13644e"
 OUT = Path(__file__).resolve().parent.parent / "golden"
 OTHER_OUTPUT_SPACES = ["DCI-P3", "Display P3", "Adobe RGB (1998)", "ITU-R BT.2020", "ProPhoto RGB", "ACES2065-1"]
 
@@ -182,6 +200,17 @@ CHART_PAIRS = PAIRS + [
                     "kodak_supra_endura", "kodak_ultra_endura", "kodak_2393")),
 ]
 
+# Input kind, film, paper (None for a direct scan), and optional film/print development times.
+BLACK_AND_WHITE_CASES = [
+    ("chart", "kodak_doublex", "kodak_2302", None),
+    ("chart", "kodak_doublex", "kodak_2302", (8, 2.5)),
+    ("chart", "kodak_doublex", "kodak_portra_endura", None),
+    ("chart", "kodak_doublex", None, None),
+    ("chart", "kodak_trix", None, None),
+    ("chart", "kodak_portra_400", "kodak_2302", None),
+    ("photo", "kodak_doublex", "kodak_2302", None),
+]
+
 
 def make_chart() -> np.ndarray:
     chart = np.zeros((256, 384, 3))
@@ -205,9 +234,10 @@ def make_photo() -> np.ndarray:
     return skimage.data.astronaut().astype(np.float64) / 255
 
 
-def params_for(film: str, paper: str, scan_film: bool, input_name: str):
+def params_for(film: str, paper: str, scan_film: bool, input_name: str,
+               development: tuple[float, float] | None = None):
     params = init_params(film, paper)
-    params.io.scan_film = scan_film
+    params.workflow.route = "input > film > scan" if scan_film else "input > film > print > scan"
     params.debug.deactivate_stochastic_effects = True
     if input_name == "chart":
         params.debug.lut_mode = True
@@ -220,6 +250,12 @@ def params_for(film: str, paper: str, scan_film: bool, input_name: str):
                                                                strength=0.5, halo_warmth=0.3)
         params.enlarger.diffusion_filter = DiffusionFilterParams(active=True, filter_family="cinebloom",
                                                                  strength=0.25, halo_warmth=-0.4)
+    if development is not None:
+        film_minutes, paper_minutes = development
+        params.film_render.chemistry = dataclasses.replace(params.film_render.chemistry,
+                                                            development_time=film_minutes)
+        params.print_render.chemistry = dataclasses.replace(params.print_render.chemistry,
+                                                             development_time=paper_minutes)
     return digest_params(params)
 
 
@@ -289,18 +325,27 @@ def to_jsonable(value):
 
 @contextlib.contextmanager
 def lognormal_from_numpy():
-    """Python's lognormal draws (glare, grain micro-structure) from NumPy's global generator, which
-    np.random.seed reaches, instead of numba's per-thread one, which it doesn't: reproducible."""
-    saved = (glare_module.fast_lognormal_from_mean_std, grain_module.fast_lognormal_from_mean_std,
-             fast_stats.fast_lognormal)
+    """Python's lognormal draws (glare) from NumPy's global generator, which np.random.seed
+    reaches, instead of numba's per-thread one, which it doesn't: reproducible. (Grain's
+    micro-structure draws np.random.standard_normal itself.)"""
+    saved = (glare_module.fast_lognormal_from_mean_std, fast_stats.fast_lognormal)
     glare_module.fast_lognormal_from_mean_std = fast_stats.fast_lognormal_from_mean_std.py_func
-    grain_module.fast_lognormal_from_mean_std = fast_stats.fast_lognormal_from_mean_std.py_func
     fast_stats.fast_lognormal = fast_stats.fast_lognormal.py_func
     try:
         yield
     finally:
-        (glare_module.fast_lognormal_from_mean_std, grain_module.fast_lognormal_from_mean_std,
-         fast_stats.fast_lognormal) = saved
+        glare_module.fast_lognormal_from_mean_std, fast_stats.fast_lognormal = saved
+
+
+def filming_tc_lut(pipeline: SimulationPipeline) -> np.ndarray:
+    """The tc LUT FilmingStage._rgb_to_film_raw used (from the LUT service's memo: same key)."""
+    film = pipeline.film
+    sensitivity = np.nan_to_num(10 ** film.data.log_sensitivity)
+    transmittance = color_filter_transmittance(pipeline.camera.color_filter)
+    if transmittance is not None:
+        sensitivity = sensitivity * transmittance[:, None]
+    return pipeline._lut_service.get_filming_tc_lut(pipeline.settings.rgb_to_raw_method, sensitivity,
+                                                    film.info.reference_illuminant)
 
 
 def params_json(params, **info) -> str:
@@ -394,7 +439,8 @@ def primitives() -> dict[str, np.ndarray]:
     arrays.update(boost_x=x, boost_out=boost_highlights(x, boost_ev=2.0, boost_range=0.3, protect_ev=1.0))
     halation = digest_params(init_params("kodak_portra_400", "kodak_portra_endura")).film_render.halation
     x = rng.uniform(0, 2, (96, 128, 3)).astype(np.float32).astype(np.float64)
-    arrays.update(halation_x=x, halation_out=apply_halation_um(x, halation, 5.0))
+    # apply_halation_um works on its input in place.
+    arrays.update(halation_x=x, halation_out=apply_halation_um(x.copy(), halation, 5.0))
 
     for film, paper, scan_film in PAIRS:
         if scan_film:
@@ -416,12 +462,12 @@ def primitives() -> dict[str, np.ndarray]:
     taps = run_all_taps(SimulationPipeline(params), make_chart())
     arrays.update(print_variant_cmy_film=taps["cmy_film"], print_variant_log_e_print=taps["log_e_print"])
 
-    morph = PrintCurvesMorphParams(active=True, gamma_factor=1.2, gamma_factor_fast=0.9, gamma_factor_slow=1.1,
+    morph = PrintChemistryParams(active=True, gamma_factor=1.2, gamma_factor_fast=0.9, gamma_factor_slow=1.1,
                                    gamma_factor_red=1.05, gamma_factor_green=0.97, gamma_factor_blue=1.02,
                                    developer_exhaustion=0.4)
     for paper in ("kodak_portra_endura", "kodak_2383"):
         data, kind = load_profile(paper).data, load_profile(paper).info.type
-        for name, params in (("print_curves", PrintCurvesMorphParams(active=False)), ("print_curves_morphed", morph)):
+        for name, params in (("print_curves", PrintChemistryParams(active=False)), ("print_curves_morphed", morph)):
             arrays[f"{name}_{paper}"] = apply_print_curves_morph(
                 data.log_exposure, data.density_curves_model, params, profile_type=kind)
 
@@ -452,8 +498,9 @@ def primitives() -> dict[str, np.ndarray]:
 
     # Grain's particle model (apply_grain, sub-layer model, with Python's own fixed seeds) on uniform
     # patches: 8 density levels from 2 % to 98 % of each channel's maximum, 128 x 128 each, at
-    # 5 um pixels; the dye-cloud blur, micro-structure and final blur off.
-    particles_only = GrainParams(blur=0.0, blur_dye_clouds_um=0.0, micro_structure=(0.0, 0.0))
+    # 5 um pixels; the dye-cloud blur, micro-structure, final blur and multiplicative unsharp mask off.
+    particles_only = GrainParams(blur=0.0, blur_dye_clouds_um=0.0, micro_structure=(0.0, 0.0),
+                                 mult_usm_amount=0.0)
     for film in ("kodak_portra_400", "fujifilm_velvia_100"):
         profile = load_profile(film)
         curves = profile.data.density_curves - np.nanmin(profile.data.density_curves, axis=0)
@@ -490,10 +537,11 @@ def primitives() -> dict[str, np.ndarray]:
         x = rng.uniform(-0.3, 1.6, (64, 64, 3))
         x[0, :8] = [[0, 0, 0], [1, 1, 1], [2, 2, 2], [1e-6] * 3, [1, 0, 0], [0, 1, 0], [0, 0, 1], [1.2, -0.1, -0.1]]
         x = x.astype(np.float32).astype(np.float64)
-        variant = OutputGamutCompressSpec(knee=(0.2, 1.1, 4.0), lightness_compression=None)
+        default = OutputGamutCompressSpec(algorithm="cam16ucs")
+        variant = OutputGamutCompressSpec(algorithm="cam16ucs", knee=(0.2, 1.1, 4.0), lightness_compression=None)
         arrays.update({f"output_compress_x_{suffix}": x,
-                       f"output_compress_out_{suffix}": compress_rgb(x, OutputGamutCompressSpec(), output_color_space=space),
-                       f"output_compress_variant_out_{suffix}": compress_rgb(x, variant, output_color_space=space)})
+                       f"output_compress_out_{suffix}": compress_rgb(x.copy(), default, output_color_space=space),
+                       f"output_compress_variant_out_{suffix}": compress_rgb(x.copy(), variant, output_color_space=space)})
 
     diffusion_rng = np.random.default_rng(20260515)
     x = diffusion_rng.uniform(0, 0.3, (192, 256, 3))
@@ -520,7 +568,8 @@ def installed_commit() -> str | None:
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--out", type=Path, help="write here instead, from any Spektrafilm commit (tools/check-upstream.sh)")
+    parser.add_argument("--out", type=Path, help="write to an alternative fixture directory")
+    parser.add_argument("--commit", help="the commit an install not from git was made from, for the manifest")
     args = parser.parse_args()
     out = args.out or OUT
     installed = installed_commit()
@@ -529,68 +578,76 @@ def main():
 
     inputs = {"chart": make_chart(), "photo": make_photo(), "preview": make_photo(), "diffusion": make_photo()}
     manifest = {
-        "spektrafilmCommit": installed,
+        "spektrafilmCommit": installed or args.commit,
         "versions": {name: version(name) for name in ("numpy", "scipy", "colour-science", "scikit-image")},
         "files": {},
     }
 
-    for film, paper, scan_film in CHART_PAIRS:
-        for input_name, image in inputs.items():
-            if input_name != "chart" and (film, paper, scan_film) not in PAIRS:
-                continue
-            if input_name in ("preview", "diffusion") and (film, paper, scan_film) != PAIRS[0]:
-                continue
-            case = f"{input_name}-{film}-{'scan' if scan_film else paper}"
-            params = params_for(film, paper, scan_film, input_name)
-            pipeline = SimulationPipeline(params)
-            taps = run_all_taps(pipeline, image)
+    frame_cases = [
+        (input_name, film, None if scan_film else paper, None)
+        for film, paper, scan_film in CHART_PAIRS
+        for input_name in inputs
+        if (input_name == "chart"
+            or (input_name == "photo" and (film, paper, scan_film) in PAIRS)
+            or (input_name in ("preview", "diffusion") and (film, paper, scan_film) == PAIRS[0]))
+    ] + BLACK_AND_WHITE_CASES
+    for input_name, film, paper, development in frame_cases:
+        scan_film = paper is None
+        case = f"{input_name}-{film}-{paper or 'scan'}"
+        if development is not None:
+            case += "-developed_" + "_".join(f"{minutes:g}" for minutes in development)
+        params = params_for(film, paper or "kodak_portra_endura", scan_film, input_name, development)
+        image = inputs[input_name]
+        pipeline = SimulationPipeline(params)
+        taps = run_all_taps(pipeline, image)
 
-            # The exact value the pipeline applies in preprocess (0 when auto-exposure is off).
-            autoexposure_ev = 0.0
-            if params.camera.auto_exposure:
-                autoexposure_ev = measure_autoexposure_ev(
-                    pipeline._resize_service.small_preview(image),
-                    params.io.input_color_space,
-                    params.io.input_cctf_decoding,
-                    method=params.camera.auto_exposure_method,
-                )
+        # The exact value filming.expose applies to the raw (0 when auto-exposure is off):
+        # FilmingStage._auto_exposure on the full frame's preview the run stashed.
+        autoexposure_ev = 0.0
+        if params.camera.auto_exposure:
+            autoexposure_ev = measure_raw_autoexposure_ev(
+                pipeline._filming_stage._metering_raw(), method=params.camera.auto_exposure_method)
 
-            case_dir = out / case
-            case_dir.mkdir(parents=True, exist_ok=True)
-            curves = params.film.data.density_curves
-            no_couplers = develop_simple(taps["log_e_film"], params.film.data.log_exposure,
-                                         curves - np.nanmin(curves, axis=0),
-                                         gamma_factor=params.film_render.density_curve_gamma)
-            uncompressed_params = copy.deepcopy(params)
-            uncompressed_params.io.output_gamut_compress = OutputGamutCompressSpec(algorithm="off")
-            scanner = SimulationPipeline(uncompressed_params)._scanning_stage
-            uncompressed = scanner._density_to_rgb(taps["cmy_film" if scan_film else "cmy_print"], use_lut=False)
-            # From the float32 values the Swift tests read, so both sides compress the same input.
-            compressed = compress_rgb(np.float32(uncompressed).astype(np.float64), params.io.output_gamut_compress,
-                                      output_color_space=params.io.output_color_space)
-            arrays = dict(taps, tc_lut=pipeline._lut_service.filming_tc_lut_memory,
-                          cmy_film_no_couplers=no_couplers, rgb_uncompressed=uncompressed,
-                          rgb_compressed=compressed)
-            if case == "chart-kodak_portra_400-kodak_portra_endura":
-                # The scan into every other output space, from the float32 cmy_print.
-                for space in OTHER_OUTPUT_SPACES:
-                    variant = copy.deepcopy(params)
-                    variant.io.output_color_space = space
-                    scanner = SimulationPipeline(variant)._scanning_stage
-                    arrays[f"rgb_out_{space_file_name(space)}"] = scanner.scan(
-                        np.float32(taps["cmy_print"]).astype(np.float64))
-            for name, array in arrays.items():
-                np.save(case_dir / f"{name}.npy", np.asarray(array, dtype=np.float32))
+        case_dir = out / case
+        case_dir.mkdir(parents=True, exist_ok=True)
+        # The run's film curves: refreshed from the model, the chemistry baked in.
+        curves = pipeline.film.data.density_curves
+        no_couplers = develop_simple(taps["log_e_film"], pipeline.film.data.log_exposure,
+                                     curves - np.nanmin(curves, axis=0))
+        uncompressed_params = copy.deepcopy(params)
+        uncompressed_params.io.output_gamut_compress = OutputGamutCompressSpec(algorithm="off")
+        scanner = SimulationPipeline(uncompressed_params)._scanning_stage
+        uncompressed = scanner._density_to_rgb(taps["cmy_film" if scan_film else "cmy_print"], use_lut=False)
+        # From the float32 values the Swift tests read, so both sides compress the same input.
+        compressed = compress_rgb(np.float32(uncompressed).astype(np.float64), params.io.output_gamut_compress,
+                                  output_color_space=params.io.output_color_space)
+        compressed_cam16ucs = compress_rgb(
+            np.float32(uncompressed).astype(np.float64),
+            dataclasses.replace(params.io.output_gamut_compress, algorithm="cam16ucs"),
+            output_color_space=params.io.output_color_space)
+        arrays = dict(taps, tc_lut=filming_tc_lut(pipeline),
+                      cmy_film_no_couplers=no_couplers, rgb_uncompressed=uncompressed,
+                      rgb_compressed=compressed, rgb_compressed_cam16ucs=compressed_cam16ucs)
+        if case == "chart-kodak_portra_400-kodak_portra_endura":
+            # The scan into every other output space, from the float32 cmy_print.
+            for space in OTHER_OUTPUT_SPACES:
+                variant = copy.deepcopy(params)
+                variant.io.output_color_space = space
+                scanner = SimulationPipeline(variant)._scanning_stage
+                arrays[f"rgb_out_{space_file_name(space)}"] = scanner.scan(
+                    np.float32(taps["cmy_print"]).astype(np.float64))
+        for name, array in arrays.items():
+            np.save(case_dir / f"{name}.npy", np.asarray(array, dtype=np.float32))
 
-            (case_dir / "params.json").write_text(params_json(
-                params, film=film, print=None if scan_film else paper, input=input_name,
-                regime={"chart": "lut_mode", "preview": "preview_mode"}.get(input_name, "default"), taps=list(taps),
-                pixel_size_um=pipeline._resize_service.pixel_size_um, autoexposure_ev=float(autoexposure_ev)))
+        (case_dir / "params.json").write_text(params_json(
+            params, film=film, print=None if scan_film else paper, input=input_name,
+            regime={"chart": "lut_mode", "preview": "preview_mode"}.get(input_name, "default"), taps=list(taps),
+            pixel_size_um=pipeline._resize_service.pixel_size_um, autoexposure_ev=float(autoexposure_ev)))
 
-            for path in sorted(case_dir.iterdir()):
-                digest = hashlib.sha256(path.read_bytes()).hexdigest()
-                manifest["files"][f"{case}/{path.name}"] = digest
-            print(f"{case}: {', '.join(taps)}")
+        for path in sorted(case_dir.iterdir()):
+            digest = hashlib.sha256(path.read_bytes()).hexdigest()
+            manifest["files"][f"{case}/{path.name}"] = digest
+        print(f"{case}: {', '.join(taps)}")
 
     # The LUT creator's QA oracle for each printed pair: its 50k random sRGB samples through the
     # pipeline in lut_mode, linear in and out (qa.reference._compute with the default bundle spec:
@@ -604,12 +661,8 @@ def main():
         assert frame.output_gain == 1
         oracle = qa_reference._compute(spec, Bundle(), 0, n_samples=qa_reference.DEFAULT_OFFGRID_SAMPLES,
                                        rng_seed=qa_reference.DEFAULT_RNG_SEED)
-        # Its params, rebuilt as it builds them; checked by rerunning.
-        params = init_params(film, paper)
-        params.debug.lut_mode = True
-        params.io.input_color_space = params.io.output_color_space = "sRGB"
-        params.io.input_cctf_decoding = params.io.output_cctf_encoding = False
-        params = digest_params(params)
+        # Its params, as it builds them (bake.bake_params); checked by rerunning.
+        params, _ = bake.bake_params(spec, paper)
         pipeline = SimulationPipeline(params)
         rerun = np.asarray(pipeline.process(oracle.rng_samples_linear.reshape(1, -1, 3)), dtype=float)
         assert np.array_equal(rerun.reshape(-1, 3), oracle.pipeline_out_linear)

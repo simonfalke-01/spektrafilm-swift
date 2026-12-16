@@ -9,18 +9,18 @@ func preprocessMatchesRGBPre(caseName: String) throws {
     let tables = try Tables.load()
     let rgbIn = try SpektraEngineTests.golden(caseName, "rgb_in").image
     let reference = try SpektraEngineTests.golden(caseName, "rgb_pre")
-
-    if golden.params.camera.autoExposure {
-        let ev = autoExposureEV(of: rgbIn, colourSpace: tables.colourSpaces[golden.params.io.inputColorSpace]!,
-                                cctfDecoding: golden.params.io.inputCctfDecoding)
-        expectParity(abs(ev - golden.autoexposureEv), below: 1e-6, "auto-exposure EV", case: caseName)
-    }
-
     let gpu = try GPU()
     let simulation = try Simulation(parameters: golden.params, film: Profile.load(golden.film), print: golden.printProfile(), gpu: gpu, tables: tables,
                                     intermediateFormat: .rgba32Float)
-    let output = try gpu.run { simulation.encodePreprocess(rgbIn, on: $0) }
-    let difference = Difference(gpu.download(output), reference.values, floor: 1e-3)
+
+    // Experimental meters the film raw of the full frame's preview and applies the EV in
+    // filming.expose (``exposeMatchesLogEFilm``), so preprocess is only the crop and rescale.
+    if golden.params.camera.autoExposure {
+        let ev = simulation.rawAutoExposureEV(of: rgbIn)
+        expectParity(abs(ev - golden.autoexposureEv), below: 1e-6, "auto-exposure EV", case: caseName)
+    }
+
+    let difference = Difference(try rgbIn.prepared(golden.params.io).pixels, reference.values, floor: 1e-3)
     expectParity(difference.maxRelative, below: 1e-4, "rgb_pre max rel", case: caseName)
 }
 
@@ -69,7 +69,8 @@ func filmingLUTMatchesPython(caseName: String) throws {
     expectParity(difference.maxRelative, below: 1e-6, "compressed tc LUT max rel", case: caseName)
 }
 
-/// Chart: per-pixel (lut_mode). Photo: sRGB decoding, auto-exposed input, scatter and halation.
+/// Chart: per-pixel (lut_mode). Photo: sRGB decoding, the raw auto-exposure Python metered,
+/// scatter and halation.
 @Test(.tags(.parity), arguments: goldenCases)
 func exposeMatchesLogEFilm(caseName: String) throws {
     let golden = try GoldenCase(caseName)
@@ -78,14 +79,15 @@ func exposeMatchesLogEFilm(caseName: String) throws {
                                     tables: Tables.load(), intermediateFormat: .rgba32Float)
     let rgbPre = try SpektraEngineTests.golden(caseName, "rgb_pre")
     let input = gpu.upload(rgb: rgbPre.values, width: rgbPre.shape[1], height: rgbPre.shape[0])
-    let output = try gpu.run { simulation.encodeExpose(input, on: $0) }
+    let output = try gpu.run { simulation.encodeExpose(input, autoExposureEV: golden.autoexposureEv, on: $0) }
     let reference = try SpektraEngineTests.golden(caseName, "log_e_film")
     // log10 exposure: absolute error is relative error of the exposure / ln 10.
     let difference = Difference(gpu.download(output), reference.values, floor: 1)
-    // The camera's diffusion filter convolves in f32, Python in f64: the round-off, about a
-    // millionth of the brightest light, reaches the darkest pixels' logs (up to 0.003 below −2.5,
-    // as Python's own filter in f32 gives; 2e-5 elsewhere). The rest: 3× the most measured, 4.9e-6
-    // on the Vision3 500T chart.
+    // The camera's diffusion filter: Python's FFT convolution runs in f32 (apply_diffusion_filter_um's
+    // work_dtype), and its round-off, about 1e-7 of the brightest light, reaches the darkest pixels'
+    // logs: 0.0029 from the same filter in f64 at log exposure −4.6 on this photo. Ours, with the
+    // PSF's centre convolved directly, is 0.00055 from f64; the 0.0031 measured is mostly Python's.
+    // The rest: 3× the most measured, 4.9e-6 on the Vision3 500T chart.
     expectParity(difference.maxAbsolute, below: caseName.hasPrefix("diffusion") ? 5e-3 : 2e-5, "log_e_film max abs",
                  case: caseName)
 }
@@ -217,9 +219,11 @@ func filmingChainMatchesCMYFilm(caseName: String) throws {
     let simulation = try Simulation(parameters: golden.params, film: Profile.load(golden.film), print: golden.printProfile(), gpu: gpu,
                                     tables: Tables.load(), intermediateFormat: .rgba32Float)
     let rgbIn = try SpektraEngineTests.golden(caseName, "rgb_in").image
+    // The engine's own raw metering, applied in expose as experimental's filming stage does.
+    let ev = golden.params.camera.autoExposure ? simulation.rawAutoExposureEV(of: rgbIn) : 0
+    let rgbPre = gpu.upload(rgb: try rgbIn.prepared(golden.params.io).pixels, width: rgbIn.width, height: rgbIn.height)
     let output = try gpu.run { encoder in
-        simulation.encodeDevelop(simulation.encodeExpose(simulation.encodePreprocess(rgbIn, on: encoder), on: encoder),
-                                 on: encoder)
+        simulation.encodeDevelop(simulation.encodeExpose(rgbPre, autoExposureEV: ev, on: encoder), on: encoder)
     }
     let difference = Difference(gpu.download(output), try SpektraEngineTests.golden(caseName, "cmy_film").values, floor: 1)
     // The photo's halation and inhibitor diffusion are Apple's blur (see developMatchesCMYFilm).
@@ -228,13 +232,15 @@ func filmingChainMatchesCMYFilm(caseName: String) throws {
 
 /// Grain's particle model against Python's on uniform density patches (both random, so per patch
 /// and channel the mean and standard deviation compare): 8 levels from 2 % to 98 % of each
-/// channel's maximum density, at 5 µm pixels, without the blurs and micro-structure.
+/// channel's maximum density, at 5 µm pixels, without the blurs, the micro-structure and the
+/// multiplicative unsharp mask experimental's grain finishes with.
 @Test(.tags(.parity), arguments: ["kodak_portra_400", "fujifilm_velvia_100"])
 func grainParticlesMatchPythonStatistics(film: String) throws {
     var parameters = Parameters()
     parameters.filmRender.grain.blur = 0
     parameters.filmRender.grain.blurDyeCloudsUm = 0
     parameters.filmRender.grain.microStructure = [0, 0]
+    parameters.filmRender.grain.multUsmAmount = 0
     let gpu = try GPU()
     let simulation = try Simulation(parameters: parameters, film: Profile.load(film),
                                     print: Profile.load("kodak_portra_endura"), gpu: gpu, tables: Tables.load())

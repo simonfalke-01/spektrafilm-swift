@@ -138,12 +138,15 @@ import Testing
     }
 }
 
-/// The black-and-white stocks' reference data (tools/black_and_white.py) is from the commit the
-/// engine names for them.
-@Test(.tags(.parity)) func blackAndWhiteReferenceDataIsFromItsCommit() throws {
-    struct Manifest: Decodable { let spektrafilmCommit: String }
-    let manifest = try JSONDecoder().decode(Manifest.self, from: Data(contentsOf: goldenFile("manifest-bw.json")))
-    #expect(manifest.spektrafilmCommit == SpektraEngine.blackAndWhiteCommit)
+/// The black-and-white cases share the experimental oracle with the colour cases.
+@Test(.tags(.parity)) func blackAndWhiteReferenceDataIsFromExperimental() throws {
+    struct Manifest: Decodable {
+        let spektrafilmCommit: String
+        let files: [String: String]
+    }
+    let manifest = try JSONDecoder().decode(Manifest.self, from: Data(contentsOf: goldenFile("manifest.json")))
+    #expect(manifest.spektrafilmCommit == "28bf883e1672e884307edc75852549376e13644e")
+    #expect(manifest.files["chart-kodak_doublex-kodak_2302/params.json"] != nil)
 }
 
 @Test(.tags(.logic)) func spectraLUTLoads() throws {
@@ -156,5 +159,5 @@ import Testing
 @Test(.tags(.parity)) func goldenFloat32Loads() throws {
     let array = try golden("chart-kodak_portra_400-kodak_portra_endura", "rgb_out")
     #expect(array.shape == [256, 384, 3])
-    #expect(array.values[(200 * 384 + 300) * 3 + 2] == 0.4720475971698761)
+    #expect(array.values[(200 * 384 + 300) * 3 + 2] == 0.5396896004676819)
 }

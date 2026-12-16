@@ -152,6 +152,29 @@ static float3 polar_inverse(float3 lab, uint mode) {
         float3(-.04058018,1.11225687,-.07167668),float3(-.07638128,-.42148198,1.58616322));
 }
 
+// m · x (x times m's columns) in double-float pairs: Blur.metal's error-free transforms (the
+// shader sources are compiled together, in name order, without fast maths).
+static df3 df_mat_vec(float3x3 m, df3 x) {
+    df3 sum = df_mul(df3{float3(x.hi.x), float3(x.lo.x)}, df3{m[0], float3(0.0f)});
+    sum = df_add(sum, df_mul(df3{float3(x.hi.y), float3(x.lo.y)}, df3{m[1], float3(0.0f)}));
+    return df_add(sum, df_mul(df3{float3(x.hi.z), float3(x.lo.z)}, df3{m[2], float3(0.0f)}));
+}
+
+// polar_inverse for OkLab and OkLrab (modes 1, 2), then `inverse` to the output RGB, carried in
+// double-float pairs and rounded once at the end. Near the cube's faces, where the chroma knee
+// leaves compressed colours, a small component is the difference of terms near 1; rounded at each
+// step in float it was off by 4e-7, which DCI-P3's 2.6 gamma magnified to 3e-5 near black.
+static float3 oklab_to_rgb(float3 lab, uint mode, float3x3 inverse) {
+    if (mode == 2) lab.x = lab.x*(lab.x+.206f)/((1.206f/1.03f)*(lab.x+.03f));
+    float3x3 toLMS = transpose(float3x3(float3(1,.39633779,.21580376),float3(1,-.10556134,-.06385417),
+                                        float3(1,-.08948418,-1.29148554)));
+    float3x3 toXYZ = transpose(float3x3(float3(1.22701385,-.55779998,.28125615),
+        float3(-.04058018,1.11225687,-.07167668),float3(-.07638128,-.42148198,1.58616322)));
+    df3 v = df_mat_vec(toLMS, df3{lab, float3(0.0f)});
+    df3 rgb = df_mat_vec(inverse, df_mat_vec(toXYZ, df_mul(df_mul(v, v), v)));
+    return rgb.hi + rgb.lo;
+}
+
 kernel void compress_alternate(texture2d<float,access::read_write> image [[texture(0)]],
     constant float3x3 &forward [[buffer(0)]], constant float3x3 &inverse [[buffer(1)]],
     constant float3 &knee [[buffer(2)]], constant float4 &light [[buffer(3)]],
@@ -173,7 +196,7 @@ kernel void compress_alternate(texture2d<float,access::read_write> image [[textu
                     mix(limits[a+720],limits[b+720],fract(h)),v-float(row)));
         float c = length(lab.yz);
         lab.yz *= reinhard_knee(c/limit,knee)*limit/max(c,1e-20f);
-        rgb = inverse*polar_inverse(lab,mode);
+        rgb = mode == 3 ? inverse*polar_inverse(lab,mode) : oklab_to_rgb(lab, mode, inverse);
     }
     image.write(float4(rgb,1),gid);
 }

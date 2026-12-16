@@ -82,7 +82,12 @@ public struct Simulation {
         let untunedFilm = film.developed(minutes: parameters.filmRender.chemistry.developmentTime ?? parameters.filmRender.developmentTime)
             .applyingChemistry(parameters.filmRender.chemistry)
         let film = untunedFilm.tuningBase(parameters.filmRender.base, wavelengths: tables.wavelengths)
+        // The pipeline samples both profiles' curves from their models (`refresh_density_curves_from_model`);
+        // the print's morph is applied in the printing stage.
+        var modelCurves = Parameters.PrintCurvesMorph()
+        modelCurves.active = false
         let print = print.developed(minutes: parameters.printRender.chemistry.developmentTime ?? parameters.printRender.developmentTime)
+            .applyingChemistry(modelCurves)
             .tuningBase(parameters.printRender.base, wavelengths: tables.wavelengths)
         self.parameters = parameters
         self.film = film
@@ -257,10 +262,9 @@ public struct Simulation {
         gpu.makeTexture(width: width, height: height, pixelFormat: intermediateFormat)
     }
 
-    /// `rgb_in → rgb_pre`: applies auto-exposure, `autoExposureEV` measured on the same image
-    /// (``autoExposureEV(of:colourSpace:cctfDecoding:)`` in this simulation's input space). (Python's
-    /// crop and rescale are handled by FilmPipeline.) Only reads
-    /// `input`, which the engine keeps across renders.
+    /// `rgb_in → rgb_pre`: applies an exposure already measured from the film's raw response
+    /// (see ``rawAutoExposureEV(of:)``). FilmPipeline handles cropping and rescaling.
+    /// Only reads `input`, which the engine keeps across renders.
     public func encodePreprocess(_ input: any MTLTexture, autoExposureEV: Double,
                                  on encoder: Encoder) -> any MTLTexture {
         guard parameters.camera.autoExposure else { return input }
@@ -269,10 +273,9 @@ public struct Simulation {
         return output
     }
 
-    /// `rgb_in → rgb_pre` for an image not yet on the GPU: uploads and measures it.
+    /// `rgb_in → rgb_pre` for an image not yet on the GPU: uploads and meters its raw exposure.
     public func encodePreprocess(_ image: RGBImage, on encoder: Encoder) -> any MTLTexture {
-        let ev = parameters.camera.autoExposure
-            ? autoExposureEV(of: image, colourSpace: inputColourSpace, cctfDecoding: parameters.io.inputCctfDecoding, method: parameters.camera.autoExposureMethod) : 0
+        let ev = parameters.camera.autoExposure ? rawAutoExposureEV(of: image) : 0
         return encodePreprocess(gpu.upload(rgb: image.pixels, width: image.width, height: image.height),
                                 autoExposureEV: ev, on: encoder)
     }
@@ -585,8 +588,6 @@ extension Simulation {
 extension Simulation {
     /// `rgb_in → rgb_out`: filming, printing (skipped when scanning the film itself) and scanning.
     public func encode(_ image: RGBImage, on encoder: Encoder) -> any MTLTexture {
-        // The editor uses its own luminance meter and relies on the same
-        // transfer order here. FilmPipeline meters raw after spectral recovery.
         let logExposure = encodeExpose(encodePreprocess(image, on: encoder), on: encoder)
         return encodePrintAndScan(encodeDevelop(logExposure, on: encoder),
                                   burnMask: encodeBurnMask(logExposure, on: encoder), on: encoder)

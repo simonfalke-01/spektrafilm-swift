@@ -47,7 +47,15 @@ func chainMatchesPython(caseName: String) throws {
                                     print: golden.printProfile(), gpu: gpu, tables: Tables.load(),
                                     intermediateFormat: .rgba32Float)
     let rgbIn = try SpektraEngineTests.golden(caseName, "rgb_in").image
-    let result = gpu.download(try gpu.run { simulation.encode(rgbIn, on: $0) })
+    // Experimental meters the film raw and applies the EV in filming.expose (no longer in
+    // preprocess): the engine's raw meter, as FilmPipeline uses it.
+    let ev = golden.params.camera.autoExposure ? simulation.rawAutoExposureEV(of: rgbIn) : 0
+    let rgbPre = gpu.upload(rgb: try rgbIn.prepared(golden.params.io).pixels, width: rgbIn.width, height: rgbIn.height)
+    let result = gpu.download(try gpu.run { encoder in
+        let logExposure = simulation.encodeExpose(rgbPre, autoExposureEV: ev, on: encoder)
+        return simulation.encodePrintAndScan(simulation.encodeDevelop(logExposure, on: encoder),
+                                             burnMask: simulation.encodeBurnMask(logExposure, on: encoder), on: encoder)
+    })
     let reference = try SpektraEngineTests.golden(caseName, "rgb_out").values
     let difference = Difference(result, reference, floor: 1)
     func eightBit(_ v: Float) -> Int { Int((min(max(v, 0), 1) * 255).rounded()) }

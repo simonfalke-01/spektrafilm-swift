@@ -196,19 +196,26 @@ private func mirror(_ i: Int, _ n: Int) -> Int {
 extension Simulation {
     /// Meter the uncropped preview after decoding, spectral conversion and camera filtration.
     public func rawAutoExposureEV(of image: RGBImage) -> Double {
-        let (pixels, w, h) = image.pixels.withUnsafeBufferPointer {
-            smallPreview(of: Pixels(base: $0.baseAddress!, width: image.width, height: image.height,
-                                    components: 3, rowLength: image.width * 3))
+        let field = image.pixels.withUnsafeBufferPointer {
+            rawMeteringField(of: Pixels(base: $0.baseAddress!, width: image.width, height: image.height,
+                                        components: 3, rowLength: image.width * 3))
         }
+        return meter(field, method: parameters.camera.autoExposureMethod)
+    }
+
+    /// What the meter reads (`auto_exposure` in experimental's filming stage): over the small preview,
+    /// the film's raw exposure (the hanatos2025 spectral conversion of the decoded input) summed over
+    /// its three layers and scaled so that film raw 1, mid-grey, reads as the shared meter's 0.184.
+    func rawMeteringField(of image: Pixels) -> (y: [Double], width: Int, height: Int) {
+        let (pixels, w, h) = smallPreview(of: image)
         let field = stride(from: 0, to: pixels.count, by: 3).map { i -> Double in
             var rgb = SIMD3(pixels[i], pixels[i + 1], pixels[i + 2])
             if parameters.io.inputCctfDecoding {
                 for c in 0..<3 { rgb[c] = inputColourSpace.decode(rgb[c]) }
             }
             let raw = hanatos2025Raw(rgb, toXYZ: inputToXYZ, lut: meteringLUT, size: filmingLUT.width)
-            // The shared meter targets 0.184 luminance. Film raw targets 1.
             return raw.sum() * (0.184 / 3)
         }
-        return meter((field, w, h), method: parameters.camera.autoExposureMethod)
+        return (field, w, h)
     }
 }

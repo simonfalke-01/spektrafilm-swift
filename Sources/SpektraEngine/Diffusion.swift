@@ -15,6 +15,8 @@ extension GPU {
     /// by three Gaussians (off by 0.05–0.24 EV around bright edges at the 99th percentile, and
     /// 27 blurs a filter). One channel at a time: MPSGraph's FFT needs about 15× its signal's
     /// memory while it runs (3.8 GB for a 24 MP channel padded, 11.5 GB for all three at once).
+    /// The PSF's centre (``diffusionNearRadius``) is convolved directly instead, which keeps the
+    /// float FFT's rounding off the darkest pixels (Shaders/Diffusion.metal).
     ///
     /// Past `maxSamples` (``maxFFTSamples``), the image is reduced by the smallest whole `scale`
     /// whose FFT fits, the PSF taken at that scale's pixel size, and the glow read back bilinearly.
@@ -42,10 +44,24 @@ extension GPU {
         let (signal, psf, blurred) = (device.makeBuffer(length: length, options: .storageModePrivate)!,
                                       device.makeBuffer(length: length, options: .storageModePrivate)!,
                                       device.makeBuffer(length: length, options: .storageModePrivate)!)
+        let farSum = device.makeBuffer(length: MemoryLayout<Float>.stride, options: .storageModePrivate)!
         let components = filter.components(pixelSizeUm: pixelSizeUm * Double(scale))
+        // The PSF's centre, convolved directly rather than by FFT (Shaders/Diffusion.metal), within
+        // the padding the blend reads from (at least radius − 1 when reduced).
+        var nearRadius = Int32(max(0, min(Self.diffusionNearRadius, Int(radius) - 1)))
         for channel in 0..<3 {
             // (1/λ, weight / (2πλ²)) per exponential.
             let terms = components.map { SIMD2<Float>(Float(1 / $0.lambda), Float($0.weight[channel] / (2 * .pi * $0.lambda * $0.lambda))) }
+            // The centre's taps and their sum, in Double.
+            let offsets = -Int(nearRadius)...Int(nearRadius)
+            let nearTaps = offsets.flatMap { dy in
+                offsets.map { dx in
+                    let r = Double(dx * dx + dy * dy).squareRoot()
+                    return components.reduce(0.0) { $0 + $1.weight[channel] / (2 * .pi * $1.lambda * $1.lambda) * exp(-r / $1.lambda) }
+                }
+            }
+            let near = nearTaps.map(Float.init)
+            var nearSum = Float(nearTaps.reduce(0, +))
             var (count, channel) = (UInt32(terms.count), UInt32(channel))
             encode("diffusion_psf", on: encoder, textures: [], grid: grid) {
                 $0.setBuffer(psf, offset: 0, index: 0)
@@ -53,6 +69,7 @@ extension GPU {
                 $0.setBytes(&radius, length: 4, index: 2)
                 $0.setBytes(terms, length: terms.count * MemoryLayout<SIMD2<Float>>.stride, index: 3)
                 $0.setBytes(&count, length: 4, index: 4)
+                $0.setBytes(&nearRadius, length: 4, index: 5)
             }
             encode("diffusion_pad", on: encoder, textures: [input], grid: grid) {
                 $0.setBuffer(signal, offset: 0, index: 0)
@@ -63,7 +80,8 @@ extension GPU {
             }
             let convolution = fftConvolution(width: Int(size.x), height: Int(size.y))
             encoder.encodeCommands {
-                convolution.encode(to: $0, signal: signal, kernel: psf, result: blurred, width: Int(size.x), height: Int(size.y))
+                convolution.encode(to: $0, signal: signal, kernel: psf, result: blurred, sum: farSum,
+                                   width: Int(size.x), height: Int(size.y))
             }
             encode("diffusion_blend", on: encoder, textures: [input], grid: input.size) {
                 $0.setBuffer(blurred, offset: 0, index: 0)
@@ -72,10 +90,21 @@ extension GPU {
                 $0.setBytes(&channel, length: 4, index: 3)
                 $0.setBytes(&amount, length: 4, index: 4)
                 $0.setBytes(&scale, length: 4, index: 5)
+                $0.setBuffer(signal, offset: 0, index: 6)
+                $0.setBytes(near, length: near.count * MemoryLayout<Float>.stride, index: 7)
+                $0.setBytes(&nearRadius, length: 4, index: 8)
+                $0.setBuffer(farSum, offset: 0, index: 9)
+                $0.setBytes(&nearSum, length: 4, index: 10)
             }
         }
         return input
     }
+
+    /// The radius of the PSF's centre that the diffusion filter convolves directly (a 7 × 7 square):
+    /// at the photo's 68 µm pixels it holds 75 % of the PSF, and taking it out of the float FFT
+    /// cuts the FFT's rounding on the darkest pixels about 10× (0.004 to under 0.0005 in log
+    /// exposure at −4.6), for 49 reads a pixel and channel.
+    static let diffusionNearRadius = 3
 
     /// The most samples the diffusion filter's FFT buffers hold (400 MB each): the widest filter at
     /// any strength fits at 24 MP, so up to there it's convolved at the image's own scale, as
@@ -124,12 +153,13 @@ extension GPU {
 }
 
 /// Circular convolution of a real signal with a real kernel, both `height × width` row-major, by
-/// FFT, divided by the kernel's sum.
+/// FFT, unnormalised, and the kernel's sum (the diffusion filter adds its PSF's centre to both).
 final class FFTConvolution {
     private let graph = MPSGraph()
     private let signal: MPSGraphTensor
     private let kernel: MPSGraphTensor
     private let result: MPSGraphTensor
+    private let sum: MPSGraphTensor
 
     init() {
         signal = graph.placeholder(shape: nil, dataType: .float32, name: nil)
@@ -142,18 +172,19 @@ final class FFTConvolution {
         let product = graph.multiplication(graph.realToHermiteanFFT(signal, axes: axes, descriptor: forward, name: nil),
                                            graph.realToHermiteanFFT(kernel, axes: axes, descriptor: forward, name: nil),
                                            name: nil)
-        result = graph.division(graph.HermiteanToRealFFT(product, axes: axes, descriptor: inverse, name: nil),
-                                graph.reductionSum(with: kernel, axes: axes, name: nil), name: nil)
+        result = graph.HermiteanToRealFFT(product, axes: axes, descriptor: inverse, name: nil)
+        sum = graph.reductionSum(with: kernel, axes: axes, name: nil)
     }
 
     func encode(to commandBuffer: MPSCommandBuffer, signal: any MTLBuffer, kernel: any MTLBuffer, result: any MTLBuffer,
-                width: Int, height: Int) {
+                sum: any MTLBuffer, width: Int, height: Int) {
         let shape: [NSNumber] = [NSNumber(value: height), NSNumber(value: width)]
         graph.encode(to: commandBuffer,
                      feeds: [self.signal: MPSGraphTensorData(signal, shape: shape, dataType: .float32),
                              self.kernel: MPSGraphTensorData(kernel, shape: shape, dataType: .float32)],
                      targetOperations: nil,
-                     resultsDictionary: [self.result: MPSGraphTensorData(result, shape: shape, dataType: .float32)],
+                     resultsDictionary: [self.result: MPSGraphTensorData(result, shape: shape, dataType: .float32),
+                                         self.sum: MPSGraphTensorData(sum, shape: [1, 1], dataType: .float32)],
                      executionDescriptor: nil)
     }
 }

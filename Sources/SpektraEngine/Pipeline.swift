@@ -1,3 +1,4 @@
+import CoreGraphics
 import simd
 import Foundation
 import Metal
@@ -59,6 +60,16 @@ extension Parameters {
             filmRender.halation.boostEv = 0
             scanner.whiteCorrection = false
             scanner.blackCorrection = false
+            // Per-image trims, framing and the acceleration LUTs would bake into the sampled transform.
+            enlarger.yFilterShift = 0
+            enlarger.mFilterShift = 0
+            enlarger.preflashExposure = 0
+            enlarger.preflashYFilterShift = 0
+            enlarger.preflashMFilterShift = 0
+            io.crop = false
+            io.upscaleFactor = 1
+            settings.useEnlargerLut = false
+            settings.useScannerLut = false
         }
         if debug.deactivateSpatialEffects {
             filmRender.halation.active = false
@@ -100,7 +111,7 @@ extension Parameters {
         else { throw PipelineError.invalid("Invalid workflow or conversion resolution") }
         let methods = ["center_weighted","average","median","partial","matrix","multi_zone","highlight_weighted"]
         guard methods.contains(camera.autoExposureMethod), (["hanatos2025"] + Tables.reflectanceMethods).contains(settings.rgbToRawMethod),
-              tables.illuminants[enlarger.illuminant] != nil,
+              tables.hasIlluminant(enlarger.illuminant),
               ["locus", "inscribed_hull"].contains(io.inputGamutCompress.boundary),
               io.inputGamutCompress.hullDetail > 0,
               ["xy","oklch"].contains(io.inputGamutCompress.algorithm),
@@ -124,6 +135,14 @@ public final class FilmPipeline {
     private let tables: Tables
     private let cache = SimulationCache()
     private var last: Simulation?
+    private struct ConvertLUTKey: Equatable {
+        let film: String
+        let convert: Parameters.ConvertFilm
+        let inputSpace: String
+        let inputDecode: Bool
+        let size: Int
+    }
+    private var convertLUTCache: (key: ConvertLUTKey, converter: FilmConverter, cube: DensityLUT)?
     public private(set) var elapsedMS = 0.0
     public private(set) var timings: [String: Double] = [:]
 
@@ -141,6 +160,22 @@ public final class FilmPipeline {
         self.film = film
         self.paper = paper
         last = nil
+    }
+
+    private func cachedConvert(_ sim: Simulation, _ p: Parameters) throws -> (converter: FilmConverter, cube: DensityLUT?) {
+        let key = ConvertLUTKey(film: film.info.name, convert: p.filmRender.convert,
+                                inputSpace: p.io.inputColorSpace, inputDecode: p.io.inputCctfDecoding,
+                                size: p.settings.convertLutResolution)
+        if p.settings.useConvertLut, let hit = convertLUTCache, hit.key == key {
+            return (hit.converter, hit.cube)
+        }
+        let converter = try FilmConverter(sim)
+        if p.settings.useConvertLut {
+            let cube = converter.cube(gpu: gpu, size: p.settings.convertLutResolution)
+            convertLUTCache = (key, converter, cube)
+            return (converter, cube)
+        }
+        return (converter, nil)
     }
 
     public func process(_ source: RGBImage, parameters: Parameters = Parameters(),
@@ -181,8 +216,9 @@ public final class FilmPipeline {
         }
         let sim = last!
         let convert = p.workflow.convert && first <= 1 && end > 1
-        let converter = convert ? try FilmConverter(sim) : nil
-        let cube = p.settings.useConvertLut ? converter?.cube(gpu: gpu, size: p.settings.convertLutResolution) : nil
+        let convertBundle = convert ? try cachedConvert(sim, p) : nil
+        let converter = convertBundle?.converter
+        let cube = convertBundle?.cube
         if let converter, cube == nil {
             for i in stride(from: 0, to: image.pixels.count, by: 3) {
                 var v = SIMD3(Double(image.pixels[i]), Double(image.pixels[i+1]), Double(image.pixels[i+2]))
@@ -225,5 +261,72 @@ public final class FilmPipeline {
         let result = RGBImage(width: out.width, height: out.height, pixels: gpu.download(out))
         elapsedMS = (ContinuousClock.now - start) / .milliseconds(1)
         return result
+    }
+
+    /// Uploads an input frame once into GPU VRAM so repeated interactive renders skip CPU RGB->RGBA repacking.
+    public func uploadInput(_ source: RGBImage) -> any MTLTexture {
+        gpu.upload(rgb: source.pixels, width: source.width, height: source.height)
+    }
+
+    /// Runs the full Metal film/print/scan pipeline from a pre-uploaded GPU texture directly to a
+    /// packed `CGImage` without downloading float pixels back to CPU or re-uploading.
+    public func processToCGImage(
+        uploaded input: any MTLTexture,
+        autoExposureSource: RGBImage,
+        parameters: Parameters = Parameters(),
+        fast: Bool = false,
+        digested: Bool = false,
+        bits: Int = 8,
+        colorSpace: CGColorSpace
+    ) throws -> CGImage {
+        let start = ContinuousClock.now
+        var p = parameters
+        if p.workflow.route != "input > film > print > scan" {
+            p.io.scanFilm = !p.workflow.route.contains(" > print > ")
+        }
+        if !digested { try p.digest(film: film, paper: paper) }
+        try p.validate(tables)
+        var taps = ["rgb_in", "rgb_pre"]
+        if !p.workflow.passthrough {
+            if !p.workflow.convert { taps.append("log_e_film") }
+            taps.append("cmy_film")
+            if !p.io.scanFilm { taps += ["log_e_print", "cmy_print"] }
+        }
+        taps.append("rgb_out")
+
+        let format: MTLPixelFormat = fast ? .rgba16Float : .rgba32Float
+        if last?.parameters != p || last?.intermediateFormat != format {
+            last = try Simulation(parameters: p, film: film, print: paper, gpu: gpu, tables: tables,
+                                  cache: cache, intermediateFormat: format)
+        }
+        let sim = last!
+        let convert = p.workflow.convert
+        let convertBundle = convert ? try cachedConvert(sim, p) : nil
+        let converter = convertBundle?.converter
+        let cube = convertBundle?.cube
+        let ev = !p.workflow.convert && !p.workflow.passthrough && p.camera.autoExposure ? sim.rawAutoExposureEV(of: autoExposureSource) : 0
+
+        func stage(_ i: Int, _ texture: any MTLTexture, _ encoder: Encoder) -> any MTLTexture {
+            switch taps[i] {
+            case "rgb_in": return texture
+            case "rgb_pre" where p.workflow.passthrough: return sim.passthrough(texture, on: encoder)
+            case "rgb_pre" where p.workflow.convert:
+                guard let cube, let converter else { return texture }
+                let target = sim.transformInput(texture, matrix: converter.deviceTransform, on: encoder)
+                return cube.lookup(target, gpu: gpu, encoder: encoder)
+            case "rgb_pre": return sim.encodeExpose(texture, autoExposureEV: ev, on: encoder)
+            case "log_e_film": return sim.encodeDevelop(texture, on: encoder)
+            case "cmy_film" where !p.io.scanFilm: return sim.encodePrintExpose(texture, on: encoder)
+            case "log_e_print": return sim.encodePrintDevelop(texture, on: encoder)
+            default: return sim.encodeScan(texture, on: encoder)
+            }
+        }
+
+        let out = try gpu.run { encoder in
+            (0..<(taps.count - 1)).reduce(input) { stage($1, $0, encoder) }
+        }
+        let cg = try gpu.image(of: out, bits: bits, colorSpace: colorSpace)
+        elapsedMS = (ContinuousClock.now - start) / .milliseconds(1)
+        return cg
     }
 }

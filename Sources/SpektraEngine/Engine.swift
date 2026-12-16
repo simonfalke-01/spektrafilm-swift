@@ -63,7 +63,7 @@ public struct Controls: Codable, Sendable, Hashable {
     public var grain = true
     /// Area of one silver halide particle in µm², and the grain's final blur in pixels.
     public var grainSize = 0.2
-    public var grainSoftness = 0.65
+    public var grainSoftness = 0.89
     /// A diffusion filter on the camera's lens (Pro-Mist and the like), as Spektrafilm takes it: on
     /// or off, its family, its strength in the stops filters are sold in, its glow's size as a
     /// multiplier of the family's, and warmth added to the family's halo warmth.
@@ -557,6 +557,8 @@ public actor Engine {
         var thumbnail: PhotoImage?
         /// The last `reduced` render's image of the photo.
         var reduced: PhotoImage
+        /// Where Vision found objects, people and faces, for ``Engine/metering(for:)``.
+        let regions: MeteringRegions
     }
 
     /// One image of the photo, and what the last render of it left to start from: the film's log
@@ -669,25 +671,37 @@ public actor Engine {
     private func work(on full: any MTLTexture, of whole: any MTLTexture) throws -> OpenedPhoto {
         let (width, height) = (full.width, full.height)
         let preview = try scaled(full, toLongSide: previewMaxSize)
-        // Auto-exposure is metered the same way in every mode (input space, no CCTF decoding).
+        // Vision looks at the photo exposed for its centre-weighted luminance.
         let space = tables.colourSpaces[Self.inputColorSpace]!
         let luminance = meteredLuminance(of: Pixels(preview), colourSpace: space, cctfDecoding: false)
-        // Centre-weighted always has a reading: Vision needs no regions for it.
         let centreWeighted = MeteringReadings(luminance: luminance.y, width: luminance.width, height: luminance.height,
                                               regions: nil).ev[MeteringMark.centreWeighted.rawValue]!
         let regions = try MeteringRegions(finding: visionView(of: preview, exposure: centreWeighted))
+        // The marks meter the film's raw exposure, as experimental's auto-exposure does, here for the
+        // default film; ``metering(for:)`` reads them for another.
+        let metering = try readings(of: preview, controls: Controls(), regions: regions)
         // Nothing left can throw: the memory set aside for renders of all of the previous photo
         // goes, with its kept steps. Until here, a photo that fails to open leaves them, so the
         // open photo's next zoom or save starts from them.
         releaseFullSizeMemory()
-        let metering = MeteringReadings(luminance: luminance.y, width: luminance.width, height: luminance.height,
-                                        regions: regions)
         let previewImage = PhotoImage(texture: preview)
         photo = Photo(whole: whole, full: full === preview ? previewImage : PhotoImage(texture: full),
-                      preview: previewImage, reduced: previewImage)
+                      preview: previewImage, reduced: previewImage, regions: regions)
         return OpenedPhoto(width: width, height: height, wholeWidth: whole.width, wholeHeight: whole.height,
                            previewWidth: preview.width, previewHeight: preview.height,
                            metering: metering, meteringOverlays: regions.overlays(for: metering, width: width, height: height))
+    }
+
+    /// The open photo's metering marks for `controls`' film: the exposure, in stops over the photo
+    /// as shot, that brings the film's raw exposure at each mark to mid-grey.
+    public func metering(for controls: Controls) throws -> MeteringReadings {
+        guard let photo else { preconditionFailure("Metering before a photo is open") }
+        return try readings(of: photo.preview.texture, controls: controls, regions: photo.regions)
+    }
+
+    private func readings(of preview: any MTLTexture, controls: Controls, regions: MeteringRegions) throws -> MeteringReadings {
+        let raw = try simulation(for: controls, mode: .preview).rawMeteringField(of: Pixels(preview))
+        return MeteringReadings(luminance: raw.y, width: raw.width, height: raw.height, regions: regions)
     }
 
     /// Loads the models Vision looks for the metering marks' regions with (about 0.2 s on an M1
@@ -781,19 +795,24 @@ public actor Engine {
     /// The work is in functions of its own, so each one's copies of the photo and the parameters
     /// leave the stack before the next: a debug build keeps every temporary of a function on its
     /// stack at once, and the engine's queue has 512 KB.
+    /// The simulation for `controls` in `mode`: the last one if it still fits.
+    private func simulation(for controls: Controls, mode: RenderMode) throws -> Simulation {
+        let parameters = parameters(for: controls, mode: mode)
+        if let current = self.simulation, current.parameters == parameters,
+           current.film.info.stock == controls.film, current.print.info.stock == controls.paper {
+            return current
+        }
+        let simulation = try Simulation(parameters: parameters, film: profiles[controls.film]!,
+                                        print: profiles[controls.paper]!, gpu: gpu, tables: tables, cache: cache)
+        self.simulation = simulation
+        return simulation
+    }
+
     private func renderTexture(controls: Controls, exposureEV: Double, mode: RenderMode) throws
         -> (output: any MTLTexture, burnMask: (any MTLTexture)?) {
         guard photo != nil else { preconditionFailure("Rendering before a photo is open") }
-        let parameters = parameters(for: controls, mode: mode)
-        let simulation: Simulation
-        if let current = self.simulation, current.parameters == parameters,
-           current.film.info.stock == controls.film, current.print.info.stock == controls.paper {
-            simulation = current
-        } else {
-            simulation = try Simulation(parameters: parameters, film: profiles[controls.film]!,
-                                        print: profiles[controls.paper]!, gpu: gpu, tables: tables, cache: cache)
-            self.simulation = simulation
-        }
+        let simulation = try simulation(for: controls, mode: mode)
+        let parameters = simulation.parameters
         let image = try image(for: mode)
         setAsideMemory(for: image)
         // In place, so the steps these controls don't match are released before the render.
@@ -1066,6 +1085,7 @@ public actor Engine {
         parameters.io.outputColorSpace = outputSpace
         parameters.io.outputCctfEncoding = mode == .export  // the display is colour-managed: linear
         parameters.io.scanFilm = controls.scanFilm
+        parameters.workflow.route = controls.scanFilm ? "input > film > scan" : "input > film > print > scan"
         parameters.filmRender.developmentTime = controls.filmDevelopmentTime
         parameters.printRender.developmentTime = controls.paperDevelopmentTime
         parameters.enlarger.printExposure = controls.printExposure
@@ -1074,9 +1094,8 @@ public actor Engine {
         parameters.enlarger.preflashExposure = controls.preflash
         parameters.enlarger.burn = controls.burn
             ? Parameters.Burn(stops: controls.burnStops, threshold: controls.burnThreshold) : nil
-        // Off at 1: Python's default, which the morph at 1 renders identically.
-        parameters.printRender.densityCurvesMorph.active = controls.printContrast != 1
-            || controls.printHighlightContrast != 1 || controls.printShadowContrast != 1
+        // Always on, as Python's default: the morph at 1 renders identically.
+        parameters.printRender.densityCurvesMorph.active = true
         parameters.printRender.densityCurvesMorph.gammaFactor = controls.printContrast
         parameters.printRender.densityCurvesMorph.gammaFactorFast = controls.printHighlightContrast
         parameters.printRender.densityCurvesMorph.gammaFactorSlow = controls.printShadowContrast

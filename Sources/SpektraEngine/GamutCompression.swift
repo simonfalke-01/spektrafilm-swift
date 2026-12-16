@@ -79,7 +79,8 @@ enum InputGamutCompression {
             let o = origin - a
             let t = (-o.x * edge.y + o.y * edge.x) / denominator
             let s = (-o.x * direction.y + o.y * direction.x) / denominator
-            if t > 1e-9, s >= 0, s <= 1, t < nearest {
+            // ±1e-9 on the edge parameter: a ray through a vertex still meets an adjacent edge.
+            if t > 1e-9, s >= -1e-9, s <= 1 + 1e-9, t < nearest {
                 nearest = t
             }
         }

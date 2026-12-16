@@ -37,8 +37,9 @@ func fittedLayers(_ model: ProfileData.DensityCurvesModel, logExposure: [Double]
             let channelGamma = [morph.gammaFactorRed, morph.gammaFactorGreen, morph.gammaFactorBlue][channel]
             let fast = morph.gammaFactor * channelGamma * morph.gammaFactorFast
             let slow = morph.gammaFactor * channelGamma * morph.gammaFactorSlow
-            for layer in order {
-                let gamma = layer == order[0] ? fast : slow
+            // `_speed_layer_indices`: fast, mid and slow are the first, middle and last by centre, and
+            // only they are morphed, in that order (one layer is all three, two share mid and slow).
+            for (layer, gamma) in [(order[0], fast), (order[order.count / 2], slow), (order[order.count - 1], slow)] {
                 sigmas[layer] = max(sigmas[layer] / gamma, 0.05)  // SIGMA_FLOOR
                 centers[layer] /= gamma
             }

@@ -82,12 +82,13 @@ private func centre(_ image: RGBImage) -> SIMD3<Double> {
 /// stopping the app.
 @Test(.tags(.logic)) func unknownIlluminantFailsCleanly() throws {
     let url = resources.appending(components: "profiles", "cinestill_800t.json")
+    let unknown = "unknown-illuminant"
     let json = try String(contentsOf: url, encoding: .utf8)
-        .replacing(#""reference_illuminant": "BB3200""#, with: #""reference_illuminant": "BB9999""#)
+        .replacing(#""reference_illuminant": "BB3200""#, with: #""reference_illuminant": "\#(unknown)""#)
     let film = try JSONDecoder().decode(Profile.self, from: Data(json.utf8))
-    #expect(film.info.referenceIlluminant == "BB9999")
+    #expect(film.info.referenceIlluminant == unknown)
     let pipeline = try FilmPipeline()
     pipeline.select(film: film, paper: try Profile.load("kodak_portra_endura"))
     #expect(throws: PipelineError.self) { try pipeline.process(greyFrame()) }
-    #expect(throws: PipelineError.self) { try Tables.load().illuminant("BB9999") }
+    #expect(throws: PipelineError.self) { try Tables.load().illuminant(unknown) }
 }

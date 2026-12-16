@@ -28,7 +28,7 @@ extension Parameters {
 }
 
 /// Bounded Gauss-Newton inversion of a calibrated transmission scan.
-struct FilmConverter {
+struct FilmConverter: Sendable {
     let dyes, weights: [SIMD3<Double>]
     let maximum, logMid: SIMD3<Double>
     let seed: simd_double3x3

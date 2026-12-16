@@ -29,12 +29,30 @@ public struct Tables: Decodable, Sendable {
         public let gamma: Double?
     }
 
-    /// The illuminant `name`'s spectrum (``illuminants``). A name the tables don't have, such as a
-    /// profile's reference illuminant `tools/export_tables.py` didn't export, is an error rather
-    /// than a crash, so a profile naming one fails cleanly when it's rendered.
+    /// The illuminant `name`'s spectrum, as `standard_illuminant` makes it: one of ``illuminants``
+    /// (colour-science's illuminants and light sources, and TH-KG3, TH-KG3-L, T and K75P;
+    /// `tools/export_illuminants.py`), or `BB<kelvin>`, any black body, normalised to a mean of 1.
+    /// Any other name is an error rather than a crash, so a profile naming one fails cleanly.
     public func illuminant(_ name: String) throws -> [Double] {
-        guard let spectrum = illuminants[name] else { throw PipelineError.invalid("Unknown illuminant \(name)") }
-        return spectrum
+        if let spectrum = illuminants[name] { return spectrum }
+        if let spectrum = blackBody(name) { return spectrum }
+        throw PipelineError.invalid("Unknown illuminant \(name)")
+    }
+
+    public func hasIlluminant(_ name: String) -> Bool { illuminants[name] != nil || blackBody(name) != nil }
+
+    /// `black_body_spectrum`: Planck's law at `BB<kelvin>` (colour-science's second radiation
+    /// constant, 0.014388; the first cancels in the normalisation), normalised to a mean of 1.
+    private func blackBody(_ name: String) -> [Double]? {
+        guard name.hasPrefix("BB"), let kelvin = Double(name.dropFirst(2)), kelvin.isFinite, kelvin > 0 else { return nil }
+        let c2 = 0.014388
+        let radiance = wavelengths.map { nm -> Double in
+            let metres = nm * 1e-9
+            return 1 / (pow(metres, 5) * expm1(c2 / (metres * kelvin)))
+        }
+        let mean = radiance.reduce(0, +) / Double(radiance.count)
+        guard mean.isFinite, mean > 0 else { return nil }
+        return radiance.map { $0 / mean }
     }
 
     /// xy chromaticity of an illuminant spectrum under the CMFs (`_illuminant_to_xy`).

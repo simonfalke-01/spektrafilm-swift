@@ -112,8 +112,7 @@ public struct Parameters: Codable, Sendable, Equatable {
             active = try c.decode(Bool.self, forKey: .active)
             algorithm = try c.decode(String.self, forKey: .algorithm)
             knee = try c.decode([Double].self, forKey: .knee)
-            // Older saved edits used the unsmoothed locus.
-            boundary = try c.decodeIfPresent(String.self, forKey: .boundary) ?? "locus"
+            boundary = try c.decodeIfPresent(String.self, forKey: .boundary) ?? "inscribed_hull"
             hullDetail = try c.decodeIfPresent(Double.self, forKey: .hullDetail) ?? 5
         }
         /// Reinhard knee (threshold, limit, power).
@@ -154,7 +153,7 @@ extension Parameters {
         enlarger.lensBlur = 0
         filmRender.dirCouplers.diffusionSizeUm = 0
         filmRender.grain.active = false
-        filmRender.grain.particleAreaUm2 = 0
+        filmRender.grain.multUsmAmount = 0  // a spatial sharpen
         filmRender.grain.blur = 0
         printRender.glare.blur = 0
         camera.lensBlurUm = 0
@@ -260,12 +259,12 @@ extension Parameters {
     }
 
     /// `apply_database_neutral_print_filters`: the C, M, Y filters that print a grey neutral for
-    /// this film, paper and enlarger lamp. Unknown combinations keep the current values.
+    /// this film, paper and enlarger lamp. A combination missing from the database gets upstream's
+    /// fallback, C0 M50 Y50, so any combination stays printable.
     public mutating func applyNeutralPrintFilters(film: Profile, print: Profile,
                                                   database: [String: [String: [String: SIMD3<Double>]]]) {
-        guard settings.neutralPrintFiltersFromDatabase,
-              let filters = database[print.info.stock]?[enlarger.illuminant]?[film.info.stock]
-        else { return }
+        guard settings.neutralPrintFiltersFromDatabase else { return }
+        let filters = database[print.info.stock]?[enlarger.illuminant]?[film.info.stock] ?? SIMD3(0, 50, 50)
         enlarger.cFilterNeutral = filters.x
         enlarger.mFilterNeutral = filters.y
         enlarger.yFilterNeutral = filters.z
@@ -371,10 +370,9 @@ extension Parameters {
         public var halationRenormalize = true
     }
 
-    /// The film-dependent settings `digest_params` applies (`_apply_film_specifics`): DIR coupler
-    /// strengths for positive and negative films and two slide stocks, and the halation preset
-    /// keyed by the profile's use and antihalation layer. Then, for a black-and-white film, the
-    /// first layer's values in every channel.
+    /// The film-dependent settings `digest_params` applies (`_apply_film_specifics`): the halation
+    /// preset keyed by the profile's use and antihalation layer, and the grain and DIR coupler presets
+    /// (``StockPresets``). Then, for a black-and-white film, the first layer's values in every channel.
     public mutating func applyFilmSpecifics(_ film: Profile) {
         func setCouplers(_ same: [Double], _ r: [Double], _ g: [Double], _ b: [Double]) {
             filmRender.dirCouplers.gammaSamelayerRgb = same
@@ -382,30 +380,14 @@ extension Parameters {
             filmRender.dirCouplers.gammaInterlayerGToRb = g
             filmRender.dirCouplers.gammaInterlayerBToRg = b
         }
-        filmRender.grain.applyPreset(film)
         applyHalationPreset(film)
-        switch film.info.stock {
-        // The Negs infrared slides have steep reversal curves. Experimental's
-        // generic slide preset folds their corrected exposure axes at mid-grey.
-        case "fotufilm_infrared_color", "kodak_aerochrome_1443":
-            setCouplers([0.12, 0.08, 0.06], [0.12, 0.06], [0.08, 0.06], [0.06, 0.06])
-        case "fujifilm_velvia_100": setCouplers([0.2398, 0.0662, 0.144], [0.0707, 0.2367], [0.0119, 0.038], [0.0111, 0.1413])
-        case "kodak_ektachrome_100": setCouplers([0.2291, 0.1029, 0.2651], [0.1449, 0.156], [0.0496, 0.0874], [0.0571, 0.2462])
-        case "kodak_kodachrome_64": setCouplers([0.2942, 0.0841, 0.2492], [0.1699, 0.2188], [0.0625, 0.0692], [0.1153, 0.2359])
-        case "fujifilm_provia_100f": setCouplers([0.2786, 0.1257, 0.348], [0.1448, 0.2003], [0.0516, 0.125], [0.0518, 0.3089])
-        default:
-            if film.info.type == .positive {
-                setCouplers([0.2291, 0.1029, 0.2651], [0.1449, 0.156], [0.0496, 0.0874], [0.0571, 0.2462])
-            } else if film.info.use == .cine && film.info.channelModel == .colour {
-                if film.info.referenceIlluminant.uppercased().hasPrefix("T") {
-                    setCouplers([0.4601, 0.4433, 0.4414], [0.4313, 0.3157], [0.3145, 0.389], [0.2423, 0.2506])
-                } else {
-                    setCouplers([0.5456, 0.5434, 0.3766], [0.4263, 0.2781], [0.2051, 0.5015], [0.295, 0.2449])
-                }
-            } else {
-                setCouplers([0.5159, 0.5934, 0.2829], [0.4032, 0.2488], [0.2227, 0.434], [0.1829, 0.1799])
-            }
-        }
+        filmRender.grain.applyPreset(film)
+        // `_apply_couplers_preset`: the class defaults, overridden by the stock's table.
+        let couplers = StockPresets.couplers.defaults(for: film).merging(StockPresets.couplers.stock(film.info.stock) ?? [:]) { $1 }
+        if let v = couplers["gamma_samelayer_rgb"] { filmRender.dirCouplers.gammaSamelayerRgb = v }
+        if let v = couplers["gamma_interlayer_r_to_gb"] { filmRender.dirCouplers.gammaInterlayerRToGb = v }
+        if let v = couplers["gamma_interlayer_g_to_rb"] { filmRender.dirCouplers.gammaInterlayerGToRb = v }
+        if let v = couplers["gamma_interlayer_b_to_rg"] { filmRender.dirCouplers.gammaInterlayerBToRg = v }
         if film.info.channelModel == .blackAndWhite {
             // One layer, read into three channels (``Profile``): it takes the first of each
             // per-channel setting (`match_channels`) and inhibits only itself

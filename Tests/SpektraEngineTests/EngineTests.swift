@@ -132,10 +132,9 @@ extension PhotoOpeningTests {
         for (mode, image) in [(RenderMode.full, decoded), (.preview, scaled(to: 1600)), (.reduced(longSide: 1000), scaled(to: 1000)),
                               (.thumbnail, scaled(to: 256))] {
             let parameters = Engine.parameters(for: controls, film: film, print: paper, database: database, mode: mode)
-            let exposureEV = autoExposureEV(of: image, colourSpace: tables.colourSpaces[parameters.io.inputColorSpace]!,
-                                            cctfDecoding: parameters.io.inputCctfDecoding)
-            let rendered = try await engine.render(controls: controls, exposureEV: exposureEV, mode: mode)
             let simulation = try Simulation(parameters: parameters, film: film, print: paper, gpu: gpu, tables: tables)
+            let exposureEV = simulation.rawAutoExposureEV(of: image)
+            let rendered = try await engine.render(controls: controls, exposureEV: exposureEV, mode: mode)
             let chain = gpu.download(try gpu.run { simulation.encode(image, on: $0) })
             #expect(rendered.width == image.width && rendered.height == image.height, "\(mode)")
             #expect(rendered.pixels.map(\.bitPattern) == chain.map(\.bitPattern), "\(mode)")
@@ -387,14 +386,13 @@ extension PhotoOpeningTests {
         let (film, paper) = (try Profile.load(controls.film), try Profile.load(controls.paper))
         let parameters = Engine.parameters(for: controls, film: film, print: paper,
                                            database: try Tables.loadNeutralPrintFilters(), mode: .full)
-        let exposureEV = autoExposureEV(of: image, colourSpace: try Tables.load().colourSpaces[parameters.io.inputColorSpace]!,
-                                        cctfDecoding: parameters.io.inputCctfDecoding)
+        let gpu = try GPU()
+        let simulation = try Simulation(parameters: parameters, film: film, print: paper, gpu: gpu, tables: try Tables.load())
+        let exposureEV = simulation.rawAutoExposureEV(of: image)
         let engine = try Engine()
         _ = try await engine.open(image.ciImage)
         let rendered = try await engine.render(controls: controls, exposureEV: exposureEV, mode: .full)
 
-        let gpu = try GPU()
-        let simulation = try Simulation(parameters: parameters, film: film, print: paper, gpu: gpu, tables: try Tables.load())
         let chain = gpu.download(try gpu.run { simulation.encode(image, on: $0) })
         #expect(rendered.pixels.map(\.bitPattern) == chain.map(\.bitPattern))
     }
@@ -997,9 +995,11 @@ extension PhotoOpeningTests {
         diffused.enlargerDiffusion.active = true
         let engine = try Engine()
         for (name, photo) in photos {
-            _ = try await engine.open(photo)
+            let opened = try await engine.open(photo)
+            let exposureEV = try #require(opened.metering.ev[MeteringMark.centreWeighted.rawValue])
+            #expect(exposureEV.isFinite, "\(name)")
             for controls in [Controls(), diffused] {
-                let pixels = try await engine.render(controls: controls, mode: .full).pixels
+                let pixels = try await engine.render(controls: controls, exposureEV: exposureEV, mode: .full).pixels
                 #expect(pixels.allSatisfy { $0.isFinite }, "\(name), diffusion \(controls.cameraDiffusion.active ? "on" : "off")")
             }
         }

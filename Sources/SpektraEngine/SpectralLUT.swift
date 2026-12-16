@@ -88,13 +88,17 @@ private func erf4BandPass(_ params: [Double], wavelengths: [Double]) -> [Double]
     }
 }
 
-/// The f64 CPU twin of the `hanatos2025_raw` kernel for single colours (the mid-grey references):
+/// The f64 CPU twin of the `hanatos2025_raw` kernel for metering and mid-grey references:
 /// linear RGB → film-adapted XYZ → tc → Mitchell lookup in the tc LUT, × (X + Y + Z).
 func hanatos2025Raw(_ rgb: SIMD3<Double>, toXYZ: simd_double3x3, lut: [SIMD3<Double>], size: Int) -> SIMD3<Double> {
     let xyz = toXYZ * rgb
     let b = xyz.sum()
-    let tc = triToQuad(SIMD2(xyz.x, xyz.y) / max(b, 1e-10))
-    return cubicLookup(lut, size: size, at: tc * Double(size - 1)) * (b.isNaN ? 0 : b)
+    // An invalid pixel contributes no light. Reject it before converting LUT coordinates to indices.
+    guard b.isFinite else { return .zero }
+    let xy = SIMD2(xyz.x, xyz.y) / max(b, 1e-10)
+    guard xy.x.isFinite, xy.y.isFinite else { return .zero }
+    let tc = triToQuad(xy)
+    return cubicLookup(lut, size: size, at: tc * Double(size - 1)) * b
 }
 
 /// `_cubic_interp_lut_at_2d`: Mitchell–Netravali (B = C = 1/3) over 4 × 4 entries around the

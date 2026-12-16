@@ -105,7 +105,6 @@ func workflowMatchesExperimental(name: String) throws {
         guard let reference = workflowProbes[name + "/" + tap] else { continue }
         let output = try pipeline.process(input, parameters: p, collect: tap)
         let error = zip(output.pixels, reference).map { abs($0 - $1) }.max()!
-        print("stage", name, tap, error)
         #expect(error < 0.0001)
     }
 }
@@ -130,4 +129,48 @@ func workflowMatchesExperimental(name: String) throws {
             #expect(error < 0.04, "\(name) channel \(c)")
         }
     }
+}
+
+/// `apply_database_neutral_print_filters`: a combination missing from the database prints with C0 M50 Y50.
+@Test(.tags(.logic)) func missingNeutralFiltersFallBack() throws {
+    var p = Parameters()
+    p.enlarger.cFilterNeutral = 10
+    p.applyNeutralPrintFilters(film: try Profile.load("kodak_portra_400"), print: try Profile.load("kodak_portra_endura"),
+                               database: [:])
+    #expect([p.enlarger.cFilterNeutral, p.enlarger.mFilterNeutral, p.enlarger.yFilterNeutral] == [0, 50, 50])
+}
+
+/// `standard_illuminant`: any `BB<kelvin>` (values from experimental 28bf883) and colour-science's named sources.
+@Test(.tags(.logic)) func anyIlluminant() throws {
+    let tables = try Tables.load()
+    let bb = try tables.illuminant("BB5000.5")
+    for (i, value) in [(0, 0.6704563684362316), (40, 1.10896461819248), (80, 0.9161326790836821)] {
+        #expect(abs(bb[i] - value) < 1e-9)
+    }
+    let bb3101 = try tables.illuminant("BB3101")
+    #expect(abs(bb3101[40] - 1.0259826866123654) < 1e-9)
+    #expect(tables.hasIlluminant("FL2") && tables.hasIlluminant("LED-B1") && tables.hasIlluminant("Kinoton 75P"))
+    #expect(throws: PipelineError.self) { try tables.illuminant("BBx") }
+    var p = Parameters()
+    p.enlarger.illuminant = "BB3200"
+    #expect(throws: Never.self) { try p.validate(tables) }
+}
+
+/// Negs' presets: a stock's table over its class defaults (`_apply_grain_preset`, `_apply_couplers_preset`).
+@Test(.tags(.logic)) func negsPresets() throws {
+    var p = Parameters()
+    p.applyFilmSpecifics(try Profile.load("fujifilm_superia_200"))
+    #expect(p.filmRender.dirCouplers.gammaSamelayerRgb == [0.4632, 0.5328, 0.2540])
+    #expect(p.filmRender.dirCouplers.gammaInterlayerBToRg == [0.1642, 0.1615])
+    p = Parameters()
+    p.applyFilmSpecifics(try Profile.load("cinestill_800t"))
+    #expect(p.filmRender.grain.rmsGranularity == [9, 13, 30])
+    #expect(p.filmRender.grain.uniformity == [0.93, 0.97, 0.99])
+    #expect(p.filmRender.grain.densityMin == [0.03, 0.03, 0.03])
+    #expect(p.filmRender.grain.particleScaleSublayers == [1.0, 0.3, 0.25])
+    p = Parameters()
+    p.applyFilmSpecifics(try Profile.load("fujifilm_velvia_50"))
+    #expect(p.filmRender.grain.rmsGranularity == [9, 9, 9])
+    #expect(p.filmRender.grain.particleScaleSublayers == [1.0, 0.4, 0.25])
+    #expect(p.filmRender.dirCouplers.gammaSamelayerRgb == [0.1596, 0.0717, 0.1846])
 }

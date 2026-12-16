@@ -42,16 +42,18 @@ Reuse a renderer on a single serial executor. Tap names for --inject and --colle
 
 This branch ports runtime changes from Spektrafilm experimental `28bf883`. The Python runtime schema still defaults to `hanatos2025`. Set `settings.rgb_to_raw_method` to `arctic2026beta04`, `jakob2019`, `otsu2018`, `mallett2019` or `gauss-lasers` for reflectance recovery. The five Hoya filters are available through `camera.color_filter`. FilmPipeline meters the full-frame film response before cropping. A supplied `meteredEV` overrides that measurement. The `rgb_pre` tap now precedes raw exposure scaling.
 
-Run these checks from the package root with the experimental Python checkout installed. The checked-in probes cover reflectance, film and paper bases, negative and reversal couplers, and Double-X development at eight minutes. The generator also writes the Gaussian blur fixtures under `golden/primitives`.
+Run these checks from the package root with the Python runtime installed from the pinned experimental Git commit. The checked-in probes cover reflectance, film and paper bases, negative and reversal couplers, and Double-X development at eight minutes. The full-frame generator writes the colour and black-and-white reference arrays and the Gaussian blur fixtures.
 
 ```sh
+python tools/golden.py
 python tools/experimental.py
 python tools/workflow_probes.py
-swift test -c release
-SPEKTRA_GOLDEN_REQUIRED=1 swift test -c release --filter 'gaussianBlurMatchesPython|MatchesExperimental|spectralMeterAndCache|everyBundledProfileRenders'
+SPEKTRA_GOLDEN_REQUIRED=1 swift test -c release
 ```
 
-The original full-frame golden suites use earlier Python revisions and skip cases without local fixtures. The workflow probes compare individual stages and final output for print, film scan, negative conversion with and without the base, passthrough, V-Log, DaVinci Intermediate, chemistry and metering. Grain uses statistical comparisons. These are sampled checks, not a guarantee for every combination. Set `workflow.route` to `input > convert-film > scan`, `input > convert-film > scan-minus-base` or `input > convert-film > print > scan` for calibrated inversion. The direct solver runs on CPU. Enable `settings.use_convert_lut` for GPU interpolation. The Negs infrared reversal stocks retain their previous coupler strengths because the generic positive preset folds their characteristic curves at mid-grey.
+The full-frame reference arrays live in the gitignored `golden/` directory. The default suite skips cases whose fixtures are missing. The workflow probes compare individual stages and final output for print, film scan, negative conversion with and without the base, passthrough, V-Log, DaVinci Intermediate, chemistry and metering. Grain uses statistical comparisons.
+
+Set `workflow.route` to `input > convert-film > scan`, `input > convert-film > scan-minus-base` or `input > convert-film > print > scan` for calibrated inversion. The direct solver runs on CPU. Enable `settings.use_convert_lut` for GPU interpolation.
 
 To recompute neutral print filters, set `SPEKTRA_CALIBRATE` to a candidate JSON file, run `swift test -c release --filter calibratePrintFilters`, then run `python tools/apply_calibration.py "$SPEKTRA_CALIBRATE"` and `python tools/negs_stocks.py`. Run the bundled-profile test again after updating resources. The legacy table exporter overwrites the calibrated database.
 

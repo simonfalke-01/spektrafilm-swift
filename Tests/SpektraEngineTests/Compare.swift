@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import SpektraEngine
 
-/// `golden/` at the repository root, written by `tools/golden.py` and `tools/black_and_white.py`
+/// `golden/` at the repository root, written by `tools/golden.py`
 /// and not in the repository (about 580 MB): without it, the parity tests don't run. `SPEKTRA_GOLDEN` names another folder, such as
 /// the reference data `tools/check-upstream.sh` makes from another Spektrafilm commit.
 let goldenDirectory = ProcessInfo.processInfo.environment["SPEKTRA_GOLDEN"].map { URL(filePath: $0) }
@@ -69,19 +69,85 @@ struct GoldenCase: Decodable {
     let print: String?
     let taps: [String]
     let pixelSizeUm: Double
+    /// The EV the run's auto-exposure applied (0 when off): metered on the film raw, the scale
+    /// filming.expose applies to it (experimental meters the raw, not the scene's luminance).
     let autoexposureEv: Double
-    let params: Parameters
+    private(set) var params: Parameters
 
     /// The print profile the run used (Portra Endura for direct film scans, as golden.py sets).
     func printProfile() throws -> Profile {
         try Profile.load(print ?? "kodak_portra_endura")
     }
 
-    init(_ name: String) throws {
-        let decoder = JSONDecoder()
-        decoder.keyDecodingStrategy = .convertFromSnakeCase
-        self = try decoder.decode(GoldenCase.self, from: Data(contentsOf: goldenFile(name, "params.json")))
+    private enum CodingKeys: String, CodingKey { case film, print, taps, pixelSizeUm, autoexposureEv, params }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        film = try c.decode(String.self, forKey: .film)
+        print = try c.decodeIfPresent(String.self, forKey: .print)
+        taps = try c.decode([String].self, forKey: .taps)
+        pixelSizeUm = try c.decode(Double.self, forKey: .pixelSizeUm)
+        autoexposureEv = try c.decode(Double.self, forKey: .autoexposureEv)
+        params = try c.decode(Parameters.self, forKey: .params)
     }
+
+    init(_ name: String) throws {
+        // Python's RuntimePhotoParams and the engine's Parameters don't have exactly the same fields
+        // (the engine keeps a few of its own, such as `io.scan_film`, which upstream moved into
+        // `workflow.route`): every value Python wrote goes over the engine's defaults.
+        let json = try JSONSerialization.jsonObject(with: Data(contentsOf: goldenFile(name, "params.json")))
+        guard var info = json as? [String: Any], let python = info["params"], let stock = info["film"] as? String else {
+            throw CocoaError(.coderReadCorrupt)
+        }
+        var overrides = camelCased(python)
+        if try Profile.load(stock).info.channelModel == .blackAndWhite {
+            overrides = expandMonochromeParameters(overrides)
+        }
+        let defaults = try JSONSerialization.jsonObject(with: JSONEncoder().encode(Parameters()))
+        info["params"] = merged(defaults, overrides)
+        self = try JSONDecoder().decode(GoldenCase.self, from: JSONSerialization.data(withJSONObject: camelCased(info)))
+        params.io.scanFilm = !params.workflow.route.contains(" > print > ")
+    }
+}
+
+/// Experimental uses the first channel of these settings on B&W film. Swift represents
+/// the silver layer as three independent copies, so project the recorded first channel onto each.
+private func expandMonochromeParameters(_ value: Any) -> Any {
+    guard var params = value as? [String: Any], var render = params["filmRender"] as? [String: Any] else { return value }
+    func expand(_ section: String, _ keys: [String], extra: [String: Any] = [:]) {
+        guard var settings = render[section] as? [String: Any] else { return }
+        for key in keys {
+            if let values = settings[key] as? [Any], let first = values.first as? NSNumber {
+                settings[key] = Array(repeating: first, count: 3)
+            }
+        }
+        render[section] = settings.merging(extra) { _, replacement in replacement }
+    }
+    expand("grain", ["rmsGranularity", "densityMin", "uniformity"])
+    expand("halation", ["scatterCoreUm", "scatterTailUm", "scatterTailWeight", "halationStrength", "halationFirstSigmaUm"])
+    expand("dirCouplers", ["gammaSamelayerRgb", "langmuirDonorKRgb", "langmuirReceiverKRgb"], extra: [
+        "gammaInterlayerRToGb": [0.0, 0.0], "gammaInterlayerGToRb": [0.0, 0.0], "gammaInterlayerBToRg": [0.0, 0.0],
+    ])
+    params["filmRender"] = render
+    return params
+}
+
+/// `JSONDecoder.KeyDecodingStrategy.convertFromSnakeCase` on every key of a JSON object.
+private func camelCased(_ value: Any) -> Any {
+    if let array = value as? [Any] { return array.map(camelCased) }
+    guard let object = value as? [String: Any] else { return value }
+    return Dictionary(uniqueKeysWithValues: object.map { key, value in
+        let parts = key.split(separator: "_", omittingEmptySubsequences: false)
+        let name = ([String(parts[0])] + parts.dropFirst().map { $0.prefix(1).uppercased() + $0.dropFirst().lowercased() })
+            .joined()
+        return (name, camelCased(value))
+    })
+}
+
+/// `override` deep-merged over `base`: objects key by key, anything else replaced.
+private func merged(_ base: Any, _ override: Any) -> Any {
+    guard let base = base as? [String: Any], let override = override as? [String: Any] else { return override }
+    return base.merging(override.mapValues { $0 }) { merged($0, $1) }
 }
 
 extension NPYArray {
