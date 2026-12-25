@@ -103,20 +103,14 @@ public struct Simulation {
             inputGamutCompress: parameters.io.inputGamutCompress, uv: parameters.camera.filterUv,
             ir: parameters.camera.filterIr, surface: parameters.settings.applyHanatos2025AdaptationSurface,
             blur: parameters.settings.spectralGaussianBlur)
-        let (lut, size): ([SIMD3<Double>], Int)
-        if let cached = cache.filmingLUTs[lutKey] {
-            (lut, size, filmingLUT) = (cached.values, cached.texture.width, cached.texture)
-        } else {
-            if cache.spectralMethod != method {
-                cache.spectra = try Tables.loadSpectraLUT(method: method)
-                cache.spectralMethod = method
-            }
-            let spectra = cache.spectra!
-            lut = try filmingTCLUT(film: film, parameters: parameters, tables: tables, spectra: spectra)
-            size = spectra.shape[0]
-            filmingLUT = gpu.upload(rgb: lut.flatMap { [Float($0.x), Float($0.y), Float($0.z)] }, width: size, height: size)
-            cache.filmingLUTs[lutKey] = (lut, filmingLUT)
+        let filming = try cache.value(\.filmingLUTs, lutKey) {
+            let spectra = try cache.spectra(method: method)
+            let lut = try filmingTCLUT(film: film, parameters: parameters, tables: tables, spectra: spectra)
+            let size = spectra.shape[0]
+            return (lut, gpu.upload(rgb: lut.flatMap { [Float($0.x), Float($0.y), Float($0.z)] }, width: size, height: size))
         }
+        let (lut, size) = (filming.values, filming.texture.width)
+        filmingLUT = filming.texture
 
         meteringLUT = lut
         let minimum = film.data.densityCurves.reduce(SIMD3(repeating: Double.infinity)) { pointwiseMin($0, $1) }
@@ -219,19 +213,19 @@ public struct Simulation {
             space: parameters.io.outputColorSpace, spec: parameters.io.outputGamutCompress)
         let algorithm = parameters.io.outputGamutCompress.algorithm
         alternate = ["off","cam16ucs"].contains(algorithm) ? nil
-            : try AlternateGamut(gpu: gpu, space: parameters.io.outputColorSpace, algorithm: algorithm)
+            : try cache.value(\.alternates, algorithm + "-" + parameters.io.outputColorSpace) {
+                try AlternateGamut(gpu: gpu, space: parameters.io.outputColorSpace, algorithm: algorithm)
+            }
         if algorithm != "cam16ucs" {
             outputCompression = nil
-        } else if let cached = cache.outputCompressions[compressionKey] {
-            outputCompression = cached
         } else {
-            let compression = OutputGamutCompression(spec: parameters.io.outputGamutCompress, space: outputSpace,
-                                                     cat16: tables.chromaticAdaptation["CAT16"]!)
-            let table = compression.maxChroma.map(Float.init)
-            let buffer = gpu.device.makeBuffer(bytes: table, length: table.count * MemoryLayout<Float>.stride,
-                                               options: .storageModeShared)!
-            outputCompression = (compression, buffer)
-            cache.outputCompressions[compressionKey] = (compression, buffer)
+            outputCompression = cache.value(\.outputCompressions, compressionKey) {
+                let compression = OutputGamutCompression(spec: parameters.io.outputGamutCompress, space: outputSpace,
+                                                         cat16: tables.chromaticAdaptation["CAT16"]!)
+                let table = compression.maxChroma.map(Float.init)
+                return (compression, gpu.device.makeBuffer(bytes: table, length: table.count * MemoryLayout<Float>.stride,
+                                                           options: .storageModeShared)!)
+            }
         }
 
         if enlarger.preflashExposure > 0 {
@@ -766,8 +760,10 @@ extension GPU {
 /// What building a ``Simulation`` costs most — the hanatos2025 spectra, each film's tc LUT and
 /// each output space's C_max table — kept for the next simulation built with the same inputs:
 /// the app builds one per change of a control. The GPU copies are only ever read, so simulations
-/// share them.
-public final class SimulationCache {
+/// share them, and ``shared`` keeps them from one photo to the next. The lock guards every access.
+public final class SimulationCache: @unchecked Sendable {
+    public static let shared = SimulationCache()
+
     struct FilmingLUTKey: Hashable {
         let film: String
         let method: String
@@ -784,10 +780,32 @@ public final class SimulationCache {
         let spec: Parameters.OutputGamutCompressSpec
     }
 
-    var spectralMethod: String?
-    var spectra: NPYArray?
-    var filmingLUTs: [FilmingLUTKey: (values: [SIMD3<Double>], texture: any MTLTexture)] = [:]
-    var outputCompressions: [OutputCompressionKey: (model: OutputGamutCompression, maxChroma: any MTLBuffer)] = [:]
+    private let lock = NSLock()
+    private var spectra: (method: String, values: NPYArray)?
+    fileprivate var alternates: [String: AlternateGamut] = [:]
+    fileprivate var filmingLUTs: [FilmingLUTKey: (values: [SIMD3<Double>], texture: any MTLTexture)] = [:]
+    fileprivate var outputCompressions: [OutputCompressionKey: (model: OutputGamutCompression, maxChroma: any MTLBuffer)] = [:]
 
     public init() {}
+
+    /// Most entries kept per table: a film's LUT takes 2 MB, and dragging a filter makes one per step.
+    private static let limit = 64
+
+    fileprivate func value<Key: Hashable, Value>(_ table: ReferenceWritableKeyPath<SimulationCache, [Key: Value]>, _ key: Key,
+                                                 make: () throws -> Value) rethrows -> Value {
+        if let kept = lock.withLock({ self[keyPath: table][key] }) { return kept }
+        let made = try make()
+        lock.withLock {
+            if self[keyPath: table].count >= Self.limit { self[keyPath: table].removeAll() }
+            self[keyPath: table][key] = made
+        }
+        return made
+    }
+
+    fileprivate func spectra(method: String) throws -> NPYArray {
+        if let kept = lock.withLock({ spectra }), kept.method == method { return kept.values }
+        let values = try Tables.loadSpectraLUT(method: method)
+        lock.withLock { spectra = (method, values) }
+        return values
+    }
 }

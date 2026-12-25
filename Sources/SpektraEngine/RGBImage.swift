@@ -87,7 +87,7 @@ public struct RGBImage: Sendable {
         let extent = image.extent.integral
         let (width, height) = (Int(extent.width), Int(extent.height))
         var rgba = [Float](repeating: 0, count: width * height * 4)
-        Self.makeContext().render(image, toBitmap: &rgba, rowBytes: width * 16, bounds: extent,
+        Self.context.render(image, toBitmap: &rgba, rowBytes: width * 16, bounds: extent,
                                   format: .RGBAf, colorSpace: Self.workingColorSpace)
         self.init(width: width, height: height, pixels: rgb(fromRGBA: rgba, width: width, height: height))
     }
@@ -113,6 +113,9 @@ public struct RGBImage: Sendable {
         let size = CGSize(width: max(1, (Double(width) * scale).rounded()), height: max(1, (Double(height) * scale).rounded()))
         return filter.outputImage!.cropped(to: CGRect(origin: .zero, size: size))
     }
+
+    /// Shared: a new context compiles its kernels again.
+    private static let context = makeContext()
 
     // Full-float working format: Core Image's default half floats would cost precision. On
     // `commandQueue` (the engine's, so its work and the kernels' run in order), or on the system

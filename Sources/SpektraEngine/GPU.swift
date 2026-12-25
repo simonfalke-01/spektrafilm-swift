@@ -36,10 +36,20 @@ public final class GPU {
         }
     }
 
-    public init() throws {
-        guard let device = MTLCreateSystemDefaultDevice() else { throw SetupError.noDevice }
-        guard let queue = device.makeCommandQueue() else { throw SetupError.noQueue }
+    /// The kernels, compiled once for the process: every open photo has its own GPU, and pipeline
+    /// states are immutable and safe to share.
+    private static let compiled = Result { try compile() }
 
+    public init() throws {
+        let (device, pipelines) = try Self.compiled.get()
+        guard let queue = device.makeCommandQueue() else { throw SetupError.noQueue }
+        self.device = device
+        self.queue = queue
+        self.pipelines = pipelines
+    }
+
+    private static func compile() throws -> (any MTLDevice, [String: any MTLComputePipelineState]) {
+        guard let device = MTLCreateSystemDefaultDevice() else { throw SetupError.noDevice }
         // Compiled at runtime from the bundled sources: `swift build` doesn't compile .metal files.
         // Fast maths functions: the spectral and colour kernels spend their time in exp, pow and
         // log, which run 2–3× faster, and renders move by under 0.005 of an 8-bit level. IEEE-safe
@@ -58,9 +68,7 @@ public final class GPU {
         for name in library.functionNames {
             pipelines[name] = try device.makeComputePipelineState(function: library.makeFunction(name: name)!)
         }
-        self.device = device
-        self.queue = queue
-        self.pipelines = pipelines
+        return (device, pipelines)
     }
 
     /// An image-sized texture the kernels can read and write, from the reserved memory while it

@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 /// A film or paper profile, decoded from Spektrafilm's JSON (`profiles/<stock>.json`).
 ///
@@ -44,9 +45,15 @@ public struct Profile: Decodable, Sendable {
         return result
     }
 
+    /// The bundled profiles decoded so far, for every open photo.
+    private static let loaded = Mutex<[String: Profile]>([:])
+
     public static func load(_ stock: String) throws -> Profile {
+        if let profile = loaded.withLock({ $0[stock] }) { return profile }
         let url = resources.appending(components: "profiles", "\(stock).json")
-        return try JSONDecoder().decode(Profile.self, from: Data(contentsOf: url))
+        let profile = try JSONDecoder().decode(Profile.self, from: Data(contentsOf: url))
+        loaded.withLock { $0[stock] = profile }
+        return profile
     }
 
     /// Stock names of every bundled profile, sorted.

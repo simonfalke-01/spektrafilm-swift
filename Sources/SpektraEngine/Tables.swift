@@ -61,14 +61,20 @@ public struct Tables: Decodable, Sendable {
         return SIMD2(xyz.x, xyz.y) / xyz.sum()
     }
 
-    public static func load() throws -> Tables {
+    // The bundled files never change, and every render's parameters read them: decoded once.
+    private static let loaded = Result {
         try JSONDecoder().decode(Tables.self, from: Data(contentsOf: resources.appending(component: "tables.json")))
     }
+    private static let neutralPrintFilters = Result {
+        try JSONDecoder().decode([String: [String: [String: SIMD3<Double>]]].self,
+                                 from: Data(contentsOf: resources.appending(component: "neutral_print_filters.json")))
+    }
+
+    public static func load() throws -> Tables { try loaded.get() }
 
     /// Neutral enlarger filters (Kodak CC values, C M Y) keyed by paper → illuminant → film.
     public static func loadNeutralPrintFilters() throws -> [String: [String: [String: SIMD3<Double>]]] {
-        let url = resources.appending(component: "neutral_print_filters.json")
-        return try JSONDecoder().decode([String: [String: [String: SIMD3<Double>]]].self, from: Data(contentsOf: url))
+        try neutralPrintFilters.get()
     }
 
     static let reflectanceMethods = ["arctic2026beta04", "jakob2019", "otsu2018", "mallett2019", "gauss-lasers"]

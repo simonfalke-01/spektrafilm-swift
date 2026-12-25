@@ -133,7 +133,7 @@ public final class FilmPipeline {
     public private(set) var film, paper: Profile
     public let gpu: GPU
     private let tables: Tables
-    private let cache = SimulationCache()
+    private let cache = SimulationCache.shared
     private var last: Simulation?
     private struct ConvertLUTKey: Equatable {
         let film: String
@@ -143,6 +143,17 @@ public final class FilmPipeline {
         let size: Int
     }
     private var convertLUTCache: (key: ConvertLUTKey, converter: FilmConverter, cube: DensityLUT)?
+    /// The exposure last metered from each input still on the GPU. It depends on the photo and the
+    /// film's response alone, so an edit to anything else doesn't meter the whole photo again.
+    private struct Metered {
+        weak var input: (any MTLTexture)?
+        weak var response: (any MTLTexture)?
+        let method: String
+        let decoding: Bool
+        let space: String
+        let ev: Double
+    }
+    private var metered: [Metered] = []
     public private(set) var elapsedMS = 0.0
     public private(set) var timings: [String: Double] = [:]
 
@@ -160,6 +171,19 @@ public final class FilmPipeline {
         self.film = film
         self.paper = paper
         last = nil
+    }
+
+    private func autoExposureEV(of image: RGBImage, uploaded: any MTLTexture, _ sim: Simulation) -> Double {
+        let (camera, io) = (sim.parameters.camera, sim.parameters.io)
+        if let hit = metered.first(where: {
+            $0.input === uploaded && $0.response === sim.filmingLUT && $0.method == camera.autoExposureMethod
+                && $0.decoding == io.inputCctfDecoding && $0.space == io.inputColorSpace
+        }) { return hit.ev }
+        let ev = sim.rawAutoExposureEV(of: image)
+        metered.removeAll { $0.input == nil || $0.response == nil || $0.input === uploaded }
+        metered.append(Metered(input: uploaded, response: sim.filmingLUT, method: camera.autoExposureMethod,
+                               decoding: io.inputCctfDecoding, space: io.inputColorSpace, ev: ev))
+        return ev
     }
 
     private func cachedConvert(_ sim: Simulation, _ p: Parameters) throws -> (converter: FilmConverter, cube: DensityLUT?) {
@@ -180,7 +204,7 @@ public final class FilmPipeline {
 
     public func process(_ source: RGBImage, parameters: Parameters = Parameters(),
                         inject: String? = nil, collect: String? = nil, fast: Bool = false, digested: Bool = false,
-                        meteredEV: Double? = nil) throws -> RGBImage {
+                        meteredEV: Double? = nil, uploaded: (any MTLTexture)? = nil) throws -> RGBImage {
         let start = ContinuousClock.now
         timings.removeAll(keepingCapacity: true)
         var p = parameters
@@ -229,8 +253,11 @@ public final class FilmPipeline {
                 for c in 0..<3 { image.pixels[i+c] = Float(density[c]) }
             }
         }
-        let ev = first == 0 && !p.workflow.convert && !p.workflow.passthrough && p.camera.autoExposure ? (meteredEV ?? sim.rawAutoExposureEV(of: source)) : 0
-        let input = gpu.upload(rgb: image.pixels, width: image.width, height: image.height)
+        let ev = first == 0 && !p.workflow.convert && !p.workflow.passthrough && p.camera.autoExposure ? (meteredEV ?? uploaded.map { autoExposureEV(of: source, uploaded: $0, sim) } ?? sim.rawAutoExposureEV(of: source)) : 0
+        // `uploaded` holds the source as it came: usable unless a step above changed the pixels.
+        let unchanged = first == 0 && !p.io.crop && p.io.upscaleFactor == 1 && (converter == nil || cube != nil)
+        let input = uploaded.flatMap { unchanged ? $0 : nil }
+            ?? gpu.upload(rgb: image.pixels, width: image.width, height: image.height)
         func stage(_ i: Int, _ texture: any MTLTexture, _ encoder: Encoder) -> any MTLTexture {
             switch taps[i] {
             case "rgb_in": return texture
@@ -304,7 +331,7 @@ public final class FilmPipeline {
         let convertBundle = convert ? try cachedConvert(sim, p) : nil
         let converter = convertBundle?.converter
         let cube = convertBundle?.cube
-        let ev = !p.workflow.convert && !p.workflow.passthrough && p.camera.autoExposure ? sim.rawAutoExposureEV(of: autoExposureSource) : 0
+        let ev = !p.workflow.convert && !p.workflow.passthrough && p.camera.autoExposure ? autoExposureEV(of: autoExposureSource, uploaded: input, sim) : 0
 
         func stage(_ i: Int, _ texture: any MTLTexture, _ encoder: Encoder) -> any MTLTexture {
             switch taps[i] {
